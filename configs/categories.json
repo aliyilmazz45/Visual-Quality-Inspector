@@ -1,0 +1,80 @@
+{
+  "dataset": "MVTec AD",
+  "categories": [
+    {
+      "id": "bottle",
+      "name_tr": "Şişe",
+      "type": "object"
+    },
+    {
+      "id": "cable",
+      "name_tr": "Kablo",
+      "type": "object"
+    },
+    {
+      "id": "capsule",
+      "name_tr": "Kapsül",
+      "type": "object"
+    },
+    {
+      "id": "hazelnut",
+      "name_tr": "Fındık",
+      "type": "object"
+    },
+    {
+      "id": "metal_nut",
+      "name_tr": "Metal somun",
+      "type": "object"
+    },
+    {
+      "id": "pill",
+      "name_tr": "Tablet ilaç",
+      "type": "object"
+    },
+    {
+      "id": "screw",
+      "name_tr": "Vida",
+      "type": "object"
+    },
+    {
+      "id": "toothbrush",
+      "name_tr": "Diş fırçası",
+      "type": "object"
+    },
+    {
+      "id": "transistor",
+      "name_tr": "Transistör",
+      "type": "object"
+    },
+    {
+      "id": "zipper",
+      "name_tr": "Fermuar",
+      "type": "object"
+    },
+    {
+      "id": "carpet",
+      "name_tr": "Halı dokusu",
+      "type": "texture"
+    },
+    {
+      "id": "grid",
+      "name_tr": "Izgara / örgü yüzeyi",
+      "type": "texture"
+    },
+    {
+      "id": "leather",
+      "name_tr": "Deri yüzeyi",
+      "type": "texture"
+    },
+    {
+      "id": "tile",
+      "name_tr": "Karo / fayans yüzeyi",
+      "type": "texture"
+    },
+    {
+      "id": "wood",
+      "name_tr": "Ahşap yüzeyi",
+      "type": "texture"
+    }
+  ]
+}

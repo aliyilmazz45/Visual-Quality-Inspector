@@ -1,0 +1,143 @@
+"""Offline Streamlit interface for local, calibrated artifacts."""
+
+import csv
+import io
+import json
+import os
+from time import perf_counter
+
+import numpy as np
+import streamlit as st
+import torch
+from PIL import Image
+
+from download_resources import ROOT, digest
+from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_image, overlay
+
+st.set_page_config(page_title="Visual Quality Inspector", page_icon="🔎", layout="wide")
+torch.set_num_threads(4)
+st.title("Visual Quality Inspector")
+st.caption("Ürün ve doku tanıma · Görsel kusur inceleme")
+root = ROOT / "models/checkpoints"
+run_names = sorted({path.parent.parent.name for path in root.glob("*/*/model.pt")}, reverse=True)
+preferred = os.environ.get("VQI_RUN_ID")
+if not run_names:
+    st.info("Hazır model bulunamadı. Eğitim tamamlandıktan sonra bu sayfayı yenileyin.")
+    st.stop()
+run_id = st.sidebar.selectbox("Eğitim çalışması", run_names,
+                             index=run_names.index(preferred) if preferred in run_names else 0)
+run = root / run_id
+devices = ["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"]
+device = st.sidebar.selectbox("Çıkarım cihazı", devices)
+model_labels = {"efficientad": "EfficientAD", "patchcore": "PatchCore"}
+available = [kind for kind in model_labels if list(run.glob(f"{kind}-*/model.pt"))]
+if not available:
+    st.info("Bu çalışmada anomali modeli henüz hazır değil.")
+    st.stop()
+algorithm = st.sidebar.radio("Anomali modeli", available, format_func=model_labels.get)
+labels = {row["id"]: row["name_tr"] for row in json.loads(
+    (ROOT / "configs/categories.json").read_text("utf-8"))["categories"]}
+categories = sorted(path.parent.name.removeprefix(f"{algorithm}-")
+                    for path in run.glob(f"{algorithm}-*/model.pt"))
+classifier_path = run / "classifier-classifier/model.pt"
+selection = st.sidebar.selectbox("Kategori", (["auto"] if classifier_path.is_file() else []) + categories,
+                                format_func=lambda value: "Otomatik" if value == "auto" else labels[value])
+run_info = json.loads((run / f"{algorithm}-{categories[0]}/run.json").read_text("utf-8"))
+profile = run_info["profile"]
+if profile == "smoke":
+    st.warning("Pilot modeller kısa eğitimle üretildi. Sonuçlar yalnızca iş akışını göstermek içindir.")
+st.caption("Eğitim kapsamına uygun ürün ve doku görüntüleri yükleyin. Kapsam dışı görüntü reddi doğrulanmadı.")
+
+
+@st.cache_resource(max_entries=4)
+def cached_model(path, modified, target):
+    return load_checkpoint(path, target)
+
+
+def load(path):
+    return cached_model(path, path.stat().st_mtime_ns, device)
+
+
+def evaluate(image):
+    start = perf_counter()
+    tensor = RESIZE(image)[None].to(device)
+    category = selection
+    category_score = None
+    if selection == "auto":
+        network, info = load(classifier_path)
+        with torch.inference_mode():
+            logits = network(NORMALIZE(tensor)).softmax(1).flatten()
+            category_index = int(logits.argmax())
+            category = info["categories"][category_index]
+            category_score = float(logits[category_index])
+        if category not in categories:
+            raise ValueError(f"{labels[category]} için bu anomali modeli henüz hazır değil.")
+    model, info = load(run / f"{algorithm}-{category}/model.pt")
+    score, values = anomaly(model, algorithm, tensor)
+    threshold = info["image_threshold"]
+    result = {"category": labels[category], "category_score_uncalibrated": category_score,
+              "model": model_labels[algorithm], "anomaly_score": score, "threshold": threshold,
+              "decision": "Kusurlu" if score > threshold else "Normal",
+              "inference_ms": round((perf_counter() - start) * 1000, 1), "run_id": run_id}
+    mask = Image.fromarray(np.uint8(values > info["pixel_threshold"]) * 255)
+    return result, overlay(image, values, info["pixel_threshold"]), mask.resize(
+        image.size, Image.Resampling.NEAREST)
+
+
+def normal_sample():
+    for split in (ROOT / "data/splits").glob("*.json"):
+        if digest(split) != run_info["split_sha256"]:
+            continue
+        category = categories[0] if selection == "auto" else selection
+        for row in json.loads(split.read_text("utf-8"))["rows"]:
+            if row["category"] == category and row["part"] == "val":
+                path = ROOT / "data/raw/mvtec_ad" / row["path"]
+                if path.is_file():
+                    return path
+    return None
+
+
+def inspect_files(sources):
+    st.session_state.current = []
+    for name, source in sources:
+        try:
+            image = open_image(source)
+            result, visualization, mask = evaluate(image)
+            st.session_state.current.append((name, image, result, visualization, mask))
+            st.session_state.history.append(dict(filename=name, **result))
+        except (OSError, ValueError) as exc:
+            st.error(f"{name} · {exc}")
+
+
+review, history = st.tabs(["İnceleme", "Sonuç geçmişi"])
+if "history" not in st.session_state:
+    st.session_state.history = []
+
+with review:
+    uploads = st.file_uploader("Görüntü yükle", ["jpg", "jpeg", "png"], accept_multiple_files=True)
+    if st.button("Görüntüleri incele", type="primary", disabled=not uploads):
+        inspect_files((upload.name, upload) for upload in uploads)
+    sample = normal_sample()
+    if sample and st.button("Normal validation örneğini incele"):
+        inspect_files([(sample.name, sample)])
+    for filename, image, result, visualization, mask in st.session_state.get("current", []):
+        with st.expander(f"{filename} · {result['category']} · {result['decision']}", expanded=True):
+            columns = st.columns(3)
+            columns[0].image(image, caption="Girdi", width="stretch")
+            columns[1].image(visualization, caption="Anomali haritası", width="stretch")
+            columns[2].image(mask, caption="Eşik maskesi", width="stretch")
+            st.write(f"Anomali skoru **{result['anomaly_score']:.5g}** · "
+                     f"Eşik {result['threshold']:.5g} · {result['inference_ms']:.0f} ms")
+            st.caption("Anomali skoru bir olasılık değildir.")
+with history:
+    if st.session_state.history:
+        st.dataframe(st.session_state.history, hide_index=True)
+        content = io.StringIO()
+        writer = csv.DictWriter(content, fieldnames=list(st.session_state.history[0]))
+        writer.writeheader()
+        writer.writerows({**row, "filename": "'" + row["filename"]
+                          if row["filename"][:1] in ("=", "+", "-", "@", "\t", "\r")
+                          else row["filename"]} for row in st.session_state.history)
+        st.download_button("CSV indir", content.getvalue().encode("utf-8-sig"), "vqi-sonuclar.csv", "text/csv")
+    else:
+        st.info("Bu oturumda henüz görüntü incelenmedi.")

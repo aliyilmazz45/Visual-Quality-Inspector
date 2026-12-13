@@ -1,0 +1,8 @@
+{
+  "seed": 417,
+  "validation_fraction": 0.2,
+  "image_quantile": 0.95,
+  "pixel_quantile": 0.995,
+  "smoke": {"efficientad_steps": 12, "classifier_epochs": 1, "classifier_per_class": 24, "patchcore_images": 16, "patchcore_max_candidates": 32768, "auxiliary": "imagenette2-320"},
+  "full": {"efficientad_steps": 5000, "classifier_epochs": 12, "classifier_per_class": null, "patchcore_images": null, "patchcore_max_candidates": 32768, "auxiliary": "imagenette2"}
+}

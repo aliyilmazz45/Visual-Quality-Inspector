@@ -1,0 +1,26 @@
+{
+  "project": "Visual Quality Inspector",
+  "scope_version": "1.0",
+  "status": "pilot_verified",
+  "target_category_count": 15,
+  "pilot_categories": [
+    "bottle",
+    "capsule",
+    "metal_nut"
+  ],
+  "primary_anomaly_model": "efficient_ad_s",
+  "comparison_model": "patchcore",
+  "classifier_candidate": "resnet18",
+  "ui_candidate": "streamlit",
+  "evaluation": {
+    "official_test_used_for_selection": false,
+    "normal_validation_ratio_candidate": 0.2,
+    "threshold_quantile_candidate": 0.95
+  },
+  "deliverables": {
+    "max_pdf_pages": 3,
+    "max_pptx_slides": 10,
+    "live_demo": true,
+    "group_size": 3
+  }
+}
