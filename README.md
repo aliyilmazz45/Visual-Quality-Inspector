@@ -2,7 +2,7 @@
 
 Deep Learning dersi için geliştirilmekte olan bir görsel kalite kontrol uygulaması. Tek bir görüntü veya bir görüntü grubundan ürün ve doku kategorisini tahmin eder, kategoriye ait anomali modelini çalıştırır ve şüpheli bölgeleri görüntü üzerinde gösterir. Yerel Streamlit arayüzü otomatik ve manuel kategori seçimi, anomali haritası, eşik maskesi ve oturum geçmişinden CSV çıktısı sunar.
 
-**Durum:** `bottle`, `capsule` ve `metal_nut` pilotunda eğitim, checkpoint yükleme, çıkarım ve arayüz doğrulandı. MVTec AD'nin 15 kategorisi hedefleniyor. Tam eğitim ve resmî testte model karşılaştırması sürüyor. Burada nihai performans skoru yayımlanmamıştır.
+**Durum:** `bottle`, `capsule` ve `metal_nut` pilotunda eğitim, checkpoint yükleme, çıkarım ve arayüz doğrulandı. MVTec AD'nin 15 kategorisi için tam eğitim sürüyor. Resmî test karşılaştırması eğitim tamamlandığında yapılacak.
 
 ## Modeller ve değerlendirme
 
