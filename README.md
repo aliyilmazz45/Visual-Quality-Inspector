@@ -27,7 +27,7 @@ ResNet18, bu testte 1.725 görüntünün tamamında kategori etiketini doğru ta
 
 ## Kurulum ve pilot demo
 
-Güncel demo ortamı Windows 11, Python 3.12, PyTorch 2.14.1, CUDA 13.0, TorchVision 0.29.1 ve Anomalib 2.1.0 kullanır. NVIDIA sürücüsünün CUDA 13.0'ı desteklemesi gerekir. Resmî test skorları PyTorch 2.6.0 ve CUDA 12.4 ile elde edildi. Eski ortamın sürüm kaydı [değerlendirme commit’inde](https://github.com/aliyilmazz45/Visual-Quality-Inspector/tree/65abecb) bulunur. Komutları proje kökünde PowerShell ile çalıştırın.
+Güncel demo ortamı Windows 11, Python 3.12, PyTorch 2.14.1, CUDA 13.0, TorchVision 0.29.1, Anomalib 2.1.0 ve Streamlit 1.68.0 kullanır. NVIDIA sürücüsünün CUDA 13.0'ı desteklemesi gerekir. Resmî test skorları PyTorch 2.6.0 ve CUDA 12.4 ile elde edildi. Eski ortamın sürüm kaydı [değerlendirme commit’inde](https://github.com/aliyilmazz45/Visual-Quality-Inspector/tree/65abecb) bulunur. Komutları proje kökünde PowerShell ile çalıştırın.
 
 ```powershell
 uv venv --python 3.12 .venv
