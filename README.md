@@ -27,11 +27,11 @@ ResNet18, bu testte 1.725 görüntünün tamamında kategori etiketini doğru ta
 
 ## Kurulum ve pilot demo
 
-Doğrulanan ortam Windows 11, Python 3.12, PyTorch 2.6.0 ve Anomalib 2.1.0. Kilit dosyası NVIDIA CUDA 12.4 sürümünü kullanır. Komutları proje kökünde PowerShell ile çalıştırın.
+Güncel demo ortamı Windows 11, Python 3.12, PyTorch 2.14.1, CUDA 13.0, TorchVision 0.29.1 ve Anomalib 2.1.0 kullanır. NVIDIA sürücüsünün CUDA 13.0'ı desteklemesi gerekir. Resmî test skorları PyTorch 2.6.0 ve CUDA 12.4 ile elde edildi. Eski ortamın sürüm kaydı [değerlendirme commit’inde](https://github.com/aliyilmazz45/Visual-Quality-Inspector/tree/65abecb) bulunur. Komutları proje kökünde PowerShell ile çalıştırın.
 
 ```powershell
 uv venv --python 3.12 .venv
-uv pip sync --python .venv/Scripts/python.exe requirements-win-cu124.lock.txt
+uv pip sync --python .venv/Scripts/python.exe requirements-win-cu130.lock.txt
 uv pip check --python .venv/Scripts/python.exe
 .venv/Scripts/python.exe scripts/check_environment.py
 ```
@@ -58,13 +58,24 @@ New-Item -ItemType Directory -Force logs | Out-Null
 .venv/Scripts/python.exe -u scripts/train.py --scope all --profile full --run-id full-01 *> logs/full-01.log
 ```
 
-Her deneme için yeni bir `--run-id` kullanın. Model, eşik, checkpoint ve koşu bilgileri `models/checkpoints/<run-id>/` altında bulunur. Checkpoint'ler çıkarım için yeniden yüklenebilir. Eğitim adımından otomatik devam henüz uygulanmamıştır.
+Her yeni deneme için yeni bir `--run-id` kullanın. Model, eşik, checkpoint ve koşu bilgileri `models/checkpoints/<run-id>/` altında bulunur. Checkpoint'ler çıkarım için yeniden yüklenebilir. `--reuse-completed` aynı ayarları taşıyan tamamlanmış aşamaları kullanır. Yarım kalan bir aşamaya rastladığında durur.
 
 Tam koşu tamamlanıp model ve eşikler dondurulduğunda kapalı test raporlarını üretin.
 
 ```powershell
 .venv/Scripts/python.exe -u scripts/evaluate.py --scope all --run-id full-01 --model efficientad --final-test
 .venv/Scripts/python.exe -u scripts/evaluate.py --scope all --run-id full-01 --model patchcore --final-test
+```
+
+### Ek kontroller
+
+Gecikme, kapsam dışı görüntü ve çekim değişikliği kontrolleri resmî test skorlarından ayrı çalışır. Checkpoint ve veri dosyaları yerelde hazır olmalıdır.
+
+```powershell
+.venv/Scripts/python.exe scripts/measure_inference.py --run-id full-01
+.venv/Scripts/python.exe scripts/measure_scope.py --run-id full-01
+.venv/Scripts/python.exe scripts/measure_robustness.py --run-id full-01
+.venv/Scripts/python.exe tests/verify_uploads.py
 ```
 
 ## Kaynaklar ve dağıtım

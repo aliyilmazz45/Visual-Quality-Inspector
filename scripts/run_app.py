@@ -12,7 +12,9 @@ import torch
 from PIL import Image
 
 from download_resources import ROOT, digest
-from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_image, overlay
+from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
+
+MAX_BATCH = 12
 
 st.set_page_config(page_title="Visual Quality Inspector", page_icon="🔎", layout="wide")
 torch.set_num_threads(4)
@@ -125,7 +127,7 @@ def inspect_files(sources):
     progress = st.progress(0, text=f"İnceleniyor · 0/{total}")
     for index, (name, source) in enumerate(sources, start=1):
         try:
-            image = open_image(source)
+            image = open_upload(source)
             result, visualization, mask = evaluate(image)
             st.session_state.current.append((name, image, result, visualization, mask))
             st.session_state.history.append(dict(filename=name, **result))
@@ -142,7 +144,10 @@ if "history" not in st.session_state:
 
 with review:
     uploads = st.file_uploader("Görüntü yükle", ["jpg", "jpeg", "png"], accept_multiple_files=True)
-    if st.button("Görüntüleri incele", type="primary", disabled=not uploads or not can_inspect):
+    if len(uploads) > MAX_BATCH:
+        st.warning(f"Bir seferde en fazla {MAX_BATCH} görüntü inceleyebilirsiniz.")
+    if st.button("Görüntüleri incele", type="primary",
+                 disabled=not uploads or len(uploads) > MAX_BATCH or not can_inspect):
         inspect_files([(upload.name, upload) for upload in uploads])
     sample = normal_sample()
     if sample and st.button("Normal validation örneğini incele"):

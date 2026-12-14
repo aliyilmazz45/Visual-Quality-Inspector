@@ -16,7 +16,7 @@ contourpy==1.4.0
 cycler==0.12.1
 docstring-parser==0.18.0
 einops==0.8.2
-filelock==4.2.4
+filelock==4.3.0
 fonttools==4.69.1
 freia==0.2
 frozenlist==1.8.0
@@ -40,7 +40,7 @@ kiwisolver==1.5.1
 kornia==0.9.2
 kornia-rs==0.2.0
 lazy-loader==0.6
-lightning==2.5.5
+lightning==2.6.6
 lightning-utilities==0.15.3
 markdown-it-py==4.3.0
 markupsafe==3.0.3
@@ -56,15 +56,15 @@ open-clip-torch==2.24.0
 opencv-python==5.1.0.95
 packaging==25.0
 pandas==2.3.3
-pillow==12.3.0
+pillow==13.0.0
 propcache==0.5.4
 protobuf==6.33.6
-pyarrow==21.0.0
+pyarrow==23.0.1
 pydeck==0.9.4
 pygments==2.21.0
 pyparsing==3.3.3
 python-dateutil==4.0.0
-python-dotenv==1.2.1
+python-dotenv==1.2.2
 pytorch-lightning==2.6.6
 pytz==2026.6
 pyyaml==6.0.4
@@ -79,18 +79,18 @@ scikit-image==0.26.0
 scikit-learn==1.10.0
 scipy==1.18.1
 sentencepiece==0.2.3
-setuptools==78.1.0
+setuptools==84.1.0
 smmap==5.0.3
-streamlit==1.51.0
-sympy==1.13.1
+streamlit==1.54.0
+sympy==1.14.0
 tenacity==9.2.1
 threadpoolctl==3.8.0
 tifffile==2026.12.12
 timm==1.0.22
 toml==0.10.2
-torch @ https://download-r2.pytorch.org/whl/cu124/torch-2.6.0%2Bcu124-cp312-cp312-win_amd64.whl#sha256=3313061c1fec4c7310cf47944e84513dcd27b6173b72a349bb7ca68d0ee6e9c0
+torch @ https://download-r2.pytorch.org/whl/cu130/torch-2.14.1%2Bcu130-cp312-cp312-win_amd64.whl#sha256=0a09031e93632d14ef49553acd6211ece3ae9cdc0969a369b8c24e3cc4d15be9
 torchmetrics==1.9.0
-torchvision @ https://download-r2.pytorch.org/whl/cu124/torchvision-0.21.0%2Bcu124-cp312-cp312-win_amd64.whl#sha256=ec63c2ee792757492da40590e34b14f2fceda29050558c215f0c1f3b08149c0f
+torchvision @ https://download-r2.pytorch.org/whl/cu130/torchvision-0.29.1%2Bcu130-cp312-cp312-win_amd64.whl#sha256=14d3195e5e657fef46d08de0d3470da03a983fa383d8aa279e36e47e95d991c6
 tornado==6.6.2
 tqdm==4.70.1
 truststore==0.10.5

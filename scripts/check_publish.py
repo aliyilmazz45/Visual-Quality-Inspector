@@ -12,7 +12,7 @@ SECRET_PATTERNS = {
     "API key": rb"\bsk-(?:proj-)?[A-Za-z0-9_-]{30,}\b",
     "private email": rb"(?i)\b[\w.+-]+@(?:gmail|hotmail|outlook|yahoo)\.[a-z]{2,}\b",
 }
-ROOT_FILES = {".gitignore", "README.md", "requirements.in", "requirements-win-cu124.lock.txt",
+ROOT_FILES = {".gitignore", "README.md", "requirements.in", "requirements-win-cu130.lock.txt",
               ".streamlit/config.toml"}
 PUBLIC_DOCS = {"docs/PROJECT.md", "docs/DATA_AND_DOWNLOADS.md", "docs/EVALUATION.md"}
 

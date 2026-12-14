@@ -17,6 +17,21 @@ def open_image(source):
         return image.convert("RGB")
 
 
+def open_upload(source):
+    # Restrict user-supplied images before decoding their pixel buffer.
+    try:
+        with Image.open(source, formats=["PNG", "JPEG"]) as image:
+            if getattr(image, "n_frames", 1) != 1:
+                raise ValueError("Tek kareli PNG veya JPEG yükleyin.")
+            if image.width * image.height > 8_000_000:
+                raise ValueError("Görüntü en fazla 8 megapiksel olabilir.")
+            if min(image.size) < 16:
+                raise ValueError("Görüntünün iki kenarı da en az 16 piksel olmalı.")
+            return image.convert("RGB")
+    except (OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("Dosya geçerli bir PNG veya JPEG olarak açılamadı.") from exc
+
+
 def new_model(kind, n_classes=0):
     if kind == "efficientad":
         return EfficientAdModel()

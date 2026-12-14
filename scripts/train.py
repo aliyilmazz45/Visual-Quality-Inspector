@@ -1,6 +1,7 @@
 """Train without importing or reading the official test split."""
 
 import argparse
+import json
 import os
 import random
 from datetime import datetime, timezone
@@ -226,6 +227,23 @@ def fit(kind, profile, category, split, split_hash, device, run_root):
         write_json(report, metadata)
 
 
+def completed_stage(run_root, kind, category, profile, split, split_hash):
+    directory = run_root / f"{kind}-{category or 'classifier'}"
+    if not directory.exists():
+        return False
+    manifest = directory / "run.json"
+    artifact = directory / "model.pt"
+    expected_categories = split["categories"] if kind == "classifier" else [category]
+    state = json.loads(manifest.read_text("utf-8")) if manifest.is_file() else {}
+    if (state.get("status") != "complete" or state.get("profile") != profile
+            or state.get("split_sha256") != split_hash or state.get("kind") != kind
+            or state.get("categories") != expected_categories or state.get("seed") != CONFIG["seed"]
+            or state.get("config") != CONFIG[profile] or not artifact.is_file() or not artifact.stat().st_size):
+        raise ValueError(f"Existing stage is incomplete or changed: {directory}")
+    print(f"reuse completed stage: {directory.name}", flush=True)
+    return True
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--scope", choices=["pilot", "all"], required=True)
@@ -234,6 +252,8 @@ if __name__ == "__main__":
                         default=["classifier", "efficientad", "patchcore"])
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--device", default="auto")
+    parser.add_argument("--reuse-completed", action="store_true",
+                        help="Skip matching complete stages. Stop on an incomplete or changed stage.")
     args = parser.parse_args()
     if Path(args.run_id).name != args.run_id or args.run_id in {".", ".."}:
         parser.error("run-id must be a directory name")
@@ -246,4 +266,6 @@ if __name__ == "__main__":
     order = sorted(split["categories"], key=lambda item: item not in PILOT)
     for model_kind in args.models:
         for item in [None] if model_kind == "classifier" else order:
+            if args.reuse_completed and completed_stage(target, model_kind, item, args.profile, split, split_hash):
+                continue
             fit(model_kind, args.profile, item, split, split_hash, device, target)
