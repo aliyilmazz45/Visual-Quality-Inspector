@@ -1,6 +1,7 @@
 """Train without importing or reading the official test split."""
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -16,6 +17,8 @@ from torchvision.transforms import CenterCrop, Compose, RandomGrayscale, Resize,
 from download_resources import PILOT, ROOT, digest, write_json
 from prepare_splits import CONFIG, DATA, load_split
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, new_model, open_image, overlay
+
+CHECKPOINT_INTERVAL = 250
 
 
 class NormalImages(Dataset):
@@ -62,14 +65,21 @@ def teacher_stats(model, loader, device):
     model.mean_std["std"].copy_(std)
 
 
-def efficientad(model, train, config, device, save):
-    teacher = "efficientad_pretrained_weights/pretrained_teacher_small.pth"
-    model.teacher.load_state_dict(read_weights(teacher))
+def efficientad(model, train, config, device, save, source=None):
     model.teacher.requires_grad_(False)
-    teacher_stats(model, DataLoader(train, batch_size=4), device)
+    if source is None:
+        teacher = "efficientad_pretrained_weights/pretrained_teacher_small.pth"
+        model.teacher.load_state_dict(read_weights(teacher))
+        teacher_stats(model, DataLoader(train, batch_size=4), device)
     transform = Compose([Resize((512, 512)), RandomGrayscale(p=0.3), CenterCrop(256), ToTensor()])
     auxiliary_name = config["auxiliary"]
     auxiliary = ImageFolder(ROOT / "data/auxiliary" / auxiliary_name / "train", transform=transform)
+    auxiliary_index = hashlib.sha256("\n".join(
+        Path(path).relative_to(auxiliary.root).as_posix() for path, _ in auxiliary.samples
+    ).encode()).hexdigest()
+    manifest = ROOT / "data/manifests" / (
+        "resource-imagenette320.json" if auxiliary_name == "imagenette2-320" else "resource-imagenette.json")
+    auxiliary_sha = json.loads(manifest.read_text("utf-8")).get("sha256") if manifest.is_file() else None
     rng = random.Random(CONFIG["seed"])
     sample_order = list(range(len(train)))
     optimizer = torch.optim.Adam([*model.student.parameters(), *model.ae.parameters()],
@@ -78,7 +88,21 @@ def efficientad(model, train, config, device, save):
     scheduler = torch.optim.lr_scheduler.StepLR(optimizer, max(1, int(steps * 0.95)), gamma=0.1)
     model.train()
     model.teacher.eval()
-    for step in range(1, steps + 1):
+    start = 1
+    if source is not None:
+        if (source["auxiliary_index"] != auxiliary_index or
+                source["auxiliary_sha256"] != auxiliary_sha):
+            raise ValueError("Auxiliary dataset identity changed since the checkpoint.")
+        model.load_state_dict(source["state"])
+        optimizer.load_state_dict(source["optimizer_state"])
+        scheduler.load_state_dict(source["scheduler_state"])
+        rng.setstate(source["python_rng"])
+        sample_order = source["sample_order"]
+        torch.set_rng_state(source["torch_rng"])
+        if device.type == "cuda":
+            torch.cuda.set_rng_state(source["cuda_rng"], device)
+        start = source["step"] + 1
+    for step in range(start, steps + 1):
         offset = (step - 1) % len(train)
         if offset == 0:
             rng.shuffle(sample_order)
@@ -93,8 +117,11 @@ def efficientad(model, train, config, device, save):
         scheduler.step()
         if step == 1 or step % 10 == 0 or step == steps:
             print(f"step={step}/{steps} loss={loss.item():.6f}", flush=True)
-        if step % 250 == 0 or step == steps:
-            save(model, step, optimizer_state=optimizer.state_dict(), scheduler_state=scheduler.state_dict())
+        if step % CHECKPOINT_INTERVAL == 0 or step == steps:
+            save(model, step, optimizer_state=optimizer.state_dict(), scheduler_state=scheduler.state_dict(),
+                 python_rng=rng.getstate(), sample_order=list(sample_order), torch_rng=torch.get_rng_state(),
+                 cuda_rng=torch.cuda.get_rng_state(device) if device.type == "cuda" else None,
+                 auxiliary_index=auxiliary_index, auxiliary_sha256=auxiliary_sha)
     return steps
 
 
@@ -170,7 +197,7 @@ def calibrate(model, kind, validation, device):
             "normal_validation_count": len(outputs)}
 
 
-def fit(kind, profile, category, split, split_hash, device, run_root):
+def fit(kind, profile, category, split, split_hash, device, run_root, resume=None):
     categories = split["categories"] if kind == "classifier" else [category]
     if not set(categories) <= set(split["categories"]):
         raise ValueError(f"Missing training split for {categories}")
@@ -184,6 +211,19 @@ def fit(kind, profile, category, split, split_hash, device, run_root):
     validation = NormalImages([row for row in rows if row["part"] == "val"], categories)
     if not len(train) or not len(validation):
         raise ValueError("Both normal training and validation partitions must be populated")
+    source = None
+    if resume is not None:
+        source = torch.load(resume, map_location="cpu", weights_only=True)
+        fields = {"kind": kind, "profile": profile, "split_sha256": split_hash, "categories": categories,
+                  "config": config, "seed": CONFIG["seed"], "device": str(device),
+                  "torch": str(torch.__version__)}
+        required = {"state", "optimizer_state", "scheduler_state", "python_rng",
+                    "sample_order", "torch_rng", "cuda_rng", "auxiliary_index", "auxiliary_sha256"}
+        if (any(source.get(key) != value for key, value in fields.items())
+                or not required <= source.keys() or not 0 < source.get("step", 0) < config["efficientad_steps"]
+                or sorted(source["sample_order"]) != list(range(len(train)))
+                or (device.type == "cuda" and source["cuda_rng"] is None)):
+            raise ValueError("Checkpoint cannot resume this EfficientAD stage.")
     torch.manual_seed(CONFIG["seed"])
     torch.set_num_threads(min(torch.get_num_threads(), 4))
     model = new_model(kind, len(categories)).to(device)
@@ -196,6 +236,8 @@ def fit(kind, profile, category, split, split_hash, device, run_root):
                     split_sha256=split_hash, config=config, torch=str(torch.__version__),
                     fit_images=len(train), validation_images=len(validation),
                     pid=os.getpid(), device=str(device), started_at=now(), status="running")
+    if source is not None:
+        metadata.update(resumed_from_sha256=digest(resume), resumed_from_step=source["step"])
     write_json(report, metadata)
     print(f"{run} pid={os.getpid()} started={metadata['started_at']}", flush=True)
 
@@ -205,7 +247,11 @@ def fit(kind, profile, category, split, split_hash, device, run_root):
 
     try:
         trainer = {"efficientad": efficientad, "classifier": classifier, "patchcore": patchcore}[kind]
-        step = trainer(model, train, config, device, save)
+        if kind == "efficientad":
+            with torch.backends.cudnn.flags(deterministic=True, benchmark=False):
+                step = trainer(model, train, config, device, save, source=source)
+        else:
+            step = trainer(model, train, config, device, save)
         del model
         loaded, artifact = load_checkpoint(checkpoint, device)
         metrics = calibrate(loaded, kind, validation, device)
@@ -216,8 +262,9 @@ def fit(kind, profile, category, split, split_hash, device, run_root):
             overlay(image, values, metrics["pixel_threshold"]).save(run / "validation-overlay.png")
         artifact.update(metrics, step=step, status="complete", completed_at=now())
         artifact["state"] = loaded.state_dict()
-        artifact.pop("optimizer_state", None)
-        artifact.pop("scheduler_state", None)
+        for key in ("optimizer_state", "scheduler_state", "python_rng", "sample_order", "torch_rng", "cuda_rng",
+                    "auxiliary_index", "auxiliary_sha256"):
+            artifact.pop(key, None)
         state_save(run / "model.pt", artifact)
         metadata.update(metrics, step=step, status="complete", completed_at=artifact["completed_at"])
     except BaseException as exc:
@@ -254,18 +301,28 @@ if __name__ == "__main__":
     parser.add_argument("--device", default="auto")
     parser.add_argument("--reuse-completed", action="store_true",
                         help="Skip matching complete stages. Stop on an incomplete or changed stage.")
+    parser.add_argument("--category")
+    parser.add_argument("--resume-efficientad-from", type=Path)
     args = parser.parse_args()
     if Path(args.run_id).name != args.run_id or args.run_id in {".", ".."}:
         parser.error("run-id must be a directory name")
+    if args.resume_efficientad_from and (
+        args.models != ["efficientad"] or not args.category or args.reuse_completed
+    ):
+        parser.error("Resuming requires --models efficientad, --category and a new --run-id.")
     target = ROOT / "models/checkpoints" / args.run_id
     split_file = ROOT / f"data/splits/{args.scope}.json"
     device = torch.device(("cuda" if torch.cuda.is_available() else "cpu")
                           if args.device == "auto" else args.device)
     split = load_split(split_file)
     split_hash = digest(split_file)
+    if args.category is not None and (args.category not in split["categories"] or "classifier" in args.models):
+        parser.error("--category requires a category in this split and only anomaly models.")
     order = sorted(split["categories"], key=lambda item: item not in PILOT)
+    if args.category:
+        order = [args.category]
     for model_kind in args.models:
         for item in [None] if model_kind == "classifier" else order:
             if args.reuse_completed and completed_stage(target, model_kind, item, args.profile, split, split_hash):
                 continue
-            fit(model_kind, args.profile, item, split, split_hash, device, target)
+            fit(model_kind, args.profile, item, split, split_hash, device, target, resume=args.resume_efficientad_from)

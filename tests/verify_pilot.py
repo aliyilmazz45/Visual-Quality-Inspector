@@ -78,4 +78,9 @@ with patch("streamlit.file_uploader", return_value=[warm_sample]):
 assert not ui.exception and not ui.error
 assert len(ui.session_state.current) == 1 and len(ui.session_state.history) == 4
 print(f"CPU, automatic cached single image: {ui.session_state.elapsed:.3f} s", flush=True)
+with patch("streamlit.file_uploader", return_value=[warm_sample] * 13):
+    ui.run()
+    assert next(button for button in ui.button if button.label == "Görüntüleri incele").disabled
+    assert any("en fazla 12" in message.value for message in ui.warning)
+assert len(ui.session_state.history) == 4
 print("Streamlit manual and automatic category routing, batch, heatmap, mask, history and CSV passed", flush=True)

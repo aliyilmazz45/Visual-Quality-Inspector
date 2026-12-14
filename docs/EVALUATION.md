@@ -31,3 +31,9 @@ AUROC=0.98 doğrudan %98 accuracy değildir. Anomali skoru olasılık değildir.
 Referans yayın skorları bizim ölçümümüz değildir. Eğitim görüntülerindeki başarı final test başarısı değildir.
 Kendi telefon fotoğrafı başarısı MVTec testinden çıkarılamaz; OOD reddi için ayrı tanımlanmış sınama gerekir.
 Tüm test kategorileri raporlanır; zayıflar gizlenmez. Tamamlanmayan eğitim veya test 'tamamlandı' yazılmaz.
+
+## Ek ölçümler
+
+- Gecikme için 15 kategorinin her birinden üç normal validation görüntüsü seçilir. CPU ve CUDA aynı görüntüleri ve ağırlıkları kullanır. Üç ısınma geçişinden sonra üç tekrar alınır. Model süresi, dosya okuma ve çıktı bindirmesini kapsayan işlem süresi ve model yüklemeli ilk sonuç ayrı raporlanır. CUDA süreleri senkronize edilir.
+- Kapsam deneyi, normal eğitim embedding'lerinden kategori merkezleri çıkarır. Normal validation her kategori içinde kalibrasyon ve değerlendirmeye ayrılır. Eşikler kalibrasyonun %95 yüzdeliğinden gelir. Kapsam dışı küme Imagenette2 validation'dan sınıf başına 40 örnektir. Bu deney otomatik ret kuralı olarak uygulamaya bağlanmadı.
+- Bozulma deneyi, 45 normal validation görüntüsünü özgün veri, Gaussian bulanıklık (yarıçap 3) ve karartma (parlaklık katsayısı 0,7) altında eşleştirir. Sabit anomali eşikleri ve gerçek kategori kullanılır. Ölçülen oran normal görüntüde yanlış alarmdır.

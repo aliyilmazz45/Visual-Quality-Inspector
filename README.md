@@ -60,6 +60,12 @@ New-Item -ItemType Directory -Force logs | Out-Null
 
 Her yeni deneme için yeni bir `--run-id` kullanın. Model, eşik, checkpoint ve koşu bilgileri `models/checkpoints/<run-id>/` altında bulunur. Checkpoint'ler çıkarım için yeniden yüklenebilir. `--reuse-completed` aynı ayarları taşıyan tamamlanmış aşamaları kullanır. Yarım kalan bir aşamaya rastladığında durur.
 
+Yeni biçimde kaydedilmiş yarım bir EfficientAD checkpoint'ini aynı profil, kategori, split, cihaz ve PyTorch sürümüyle yeni koşu dizinine taşıyarak sürdürebilirsiniz. Önceki checkpoint biçimi rastgelelik durumunu içermediği için bu komut yalnız yeni biçimi kabul eder. CUDA'da kayan nokta işlemleri çok küçük sayısal farklara yol açabilir.
+
+```powershell
+.venv/Scripts/python.exe scripts/train.py --scope all --profile full --models efficientad --category bottle --run-id resumed-bottle --resume-efficientad-from models/checkpoints/interrupted/efficientad-bottle/checkpoint.pt
+```
+
 Tam koşu tamamlanıp model ve eşikler dondurulduğunda kapalı test raporlarını üretin.
 
 ```powershell
@@ -77,6 +83,15 @@ Gecikme, kapsam dışı görüntü ve çekim değişikliği kontrolleri resmî t
 .venv/Scripts/python.exe scripts/measure_robustness.py --run-id full-01
 .venv/Scripts/python.exe tests/verify_uploads.py
 ```
+
+Tam modellerin normal validation örneklerindeki sıcak manuel işlem süresi, bu bilgisayarda aşağıdaki gibi ölçüldü. Dosya açma, model ve harita üretimi dahil. Tarayıcı süresi hariç.
+
+| Yöntem | CPU medyan / p95 | RTX 3050 Ti medyan / p95 |
+| --- | ---: | ---: |
+| EfficientAD | 732 / 1.554 ms | 66 / 78 ms |
+| PatchCore | 109 / 149 ms | 52 / 63 ms |
+
+Kapsam dışı deneyde Imagenette2 validation grubunun 400 örneği yakalandı. Normal validation deneme grubunda embedding uzaklığıyla yanlış ret %5 oldu. Bu kontrollü deney, rastgele kamera görüntülerinde güvenilir ret için yeterli kanıt sağlamaz.
 
 ## Kaynaklar ve dağıtım
 
