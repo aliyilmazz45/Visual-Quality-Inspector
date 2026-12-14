@@ -2,7 +2,7 @@
 
 Deep Learning dersi için geliştirilmekte olan bir görsel kalite kontrol uygulaması. Tek bir görüntü veya bir görüntü grubundan ürün ve doku kategorisini tahmin eder, kategoriye ait anomali modelini çalıştırır ve şüpheli bölgeleri görüntü üzerinde gösterir. Yerel Streamlit arayüzü otomatik ve manuel kategori seçimi, anomali haritası, eşik maskesi ve oturum geçmişinden CSV çıktısı sunar.
 
-**Durum:** `bottle`, `capsule` ve `metal_nut` pilotunda eğitim, checkpoint yükleme, çıkarım ve arayüz doğrulandı. MVTec AD'nin 15 kategorisi için tam eğitim sürüyor. Resmî test karşılaştırması eğitim tamamlandığında yapılacak.
+**Durum:** MVTec AD'nin 15 kategorisi için eğitim ve resmî test tamamlandı. Yerel arayüz EfficientAD ve PatchCore sonuçlarını otomatik veya manuel kategori seçimiyle gösterir.
 
 ## Modeller ve değerlendirme
 
@@ -13,6 +13,17 @@ Deep Learning dersi için geliştirilmekte olan bir görsel kalite kontrol uygul
 | Karşılaştırma | PatchCore. Normal eğitim görüntülerinin özelliklerinden kategoriye özel referans belleği oluşturur. |
 
 Normal `train/good` örnekleri, sabit seed ve görüntü kimliği denetimiyle eğitim ile normal validation bölümlerine ayrılır. Görüntü ve piksel eşikleri normal validation skorlarından belirlenir. Resmî test, modeller ve eşikler dondurulduktan sonra performans ölçümünde kullanılır. Anomali skoru olasılık değildir. Uygulama kusur türü adı vermez ve kapsam dışı fotoğraflarda güvenilir ret davranışı henüz doğrulanmamıştır. [Değerlendirme protokolü](docs/EVALUATION.md)
+
+### Resmî test sonuçları
+
+`full-01` koşusunda 1.725 resmî test görüntüsü kullanıldı. Tablo, kategori başına hesaplanan ölçütlerin 15 kategori üzerindeki makro ortalamasını gösterir.
+
+| Model | Görüntü AUROC | Görüntü F1 | Piksel AUROC | Kusurlu görüntülerde Dice |
+| --- | ---: | ---: | ---: | ---: |
+| EfficientAD | 0,914 | 0,846 | 0,935 | **0,426** |
+| PatchCore | **0,980** | **0,942** | **0,977** | 0,353 |
+
+ResNet18, bu testte 1.725 görüntünün tamamında kategori etiketini doğru tahmin etti. Bu nedenle otomatik ve gerçek kategoriyle yönlendirme aynı skorları verdi. PatchCore görüntü düzeyinde daha yüksek AUROC ve F1 elde etti. EfficientAD, kullanılan sabit piksel eşiğinde daha yüksek Dice elde etti. Görüntü ve piksel AUROC sıralama ölçütleridir. F1 ve Dice seçili eşiklerdeki kararları ölçer.
 
 ## Kurulum ve pilot demo
 
