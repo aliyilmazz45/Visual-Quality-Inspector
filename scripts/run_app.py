@@ -12,6 +12,7 @@ import torch
 from PIL import Image
 
 from download_resources import ROOT, digest
+from lighting import correct
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
 
 MAX_BATCH = 12
@@ -65,6 +66,15 @@ elif not categories:
 sample_category = (categories[0] if selection == "auto" else selection) if can_inspect else None
 run_info_path = run / f"{algorithm}-{categories[0]}/run.json" if categories else None
 run_info = json.loads(run_info_path.read_text("utf-8")) if run_info_path else {}
+lighting_path = run / "lighting-calibration.json"
+lighting_reference = None
+if algorithm == "patchcore" and selection in categories and lighting_path.is_file():
+    calibration = json.loads(lighting_path.read_text("utf-8"))
+    if (calibration.get("schema") == 1 and calibration.get("run_id") == run_id
+            and calibration.get("split_sha256") == run_info.get("split_sha256")):
+        lighting_reference = calibration["luminance"].get(selection)
+use_lighting = lighting_reference is not None and st.sidebar.checkbox(
+    "Aydınlatma düzeltmesi (deneysel)", help="Düşük genel parlaklığı kategori referansına göre düzeltir.")
 if run_info.get("profile") == "smoke":
     st.warning("Pilot modeller kısa eğitimle üretildi. Sonuçlar yalnızca iş akışını göstermek içindir.")
     st.sidebar.caption("Yeni kategori modellerini görmek için tam eğitim çalışmasını seçin.")
@@ -82,7 +92,8 @@ def load(path):
 
 def evaluate(image):
     start = perf_counter()
-    tensor = RESIZE(image)[None].to(device)
+    input_image, gain = correct(image, lighting_reference) if use_lighting else (image, 1.0)
+    tensor = RESIZE(input_image)[None].to(device)
     category = selection
     category_score = None
     if selection == "auto":
@@ -100,6 +111,7 @@ def evaluate(image):
     result = {"category": labels[category], "category_score_uncalibrated": category_score,
               "model": model_labels[algorithm], "anomaly_score": score, "threshold": threshold,
               "decision": "Kusurlu" if score > threshold else "Normal",
+              "exposure_gain": round(gain, 4),
               "inference_ms": round((perf_counter() - start) * 1000, 1), "run_id": run_id}
     mask = Image.fromarray(np.uint8(values > info["pixel_threshold"]) * 255)
     return result, overlay(image, values, info["pixel_threshold"]), mask.resize(
@@ -164,11 +176,14 @@ with review:
             st.write(f"Anomali skoru **{result['anomaly_score']:.5g}** · "
                      f"Eşik {result['threshold']:.5g} · {result['inference_ms']:.0f} ms")
             st.caption("Anomali skoru bir olasılık değildir.")
+            if result.get("exposure_gain", 1) > 1:
+                st.caption(f"Deneysel parlaklık düzeltmesi uygulandı · {result['exposure_gain']:.2f}×")
 with history:
     if st.session_state.history:
         st.dataframe(st.session_state.history, hide_index=True)
         content = io.StringIO()
-        writer = csv.DictWriter(content, fieldnames=list(st.session_state.history[0]))
+        history_fields = list(dict.fromkeys(key for row in st.session_state.history for key in row))
+        writer = csv.DictWriter(content, fieldnames=history_fields)
         writer.writeheader()
         writer.writerows({**row, "filename": "'" + row["filename"]
                           if row["filename"][:1] in ("=", "+", "-", "@", "\t", "\r")

@@ -294,7 +294,7 @@ def completed_stage(run_root, kind, category, profile, split, split_hash):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--scope", choices=["pilot", "all"], required=True)
-    parser.add_argument("--profile", choices=["smoke", "full"], required=True)
+    parser.add_argument("--profile", choices=["smoke", "full", "reference-budget"], required=True)
     parser.add_argument("--models", nargs="+", choices=["classifier", "efficientad", "patchcore"],
                         default=["classifier", "efficientad", "patchcore"])
     parser.add_argument("--run-id", required=True)
@@ -306,6 +306,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if Path(args.run_id).name != args.run_id or args.run_id in {".", ".."}:
         parser.error("run-id must be a directory name")
+    if args.profile == "reference-budget" and args.models != ["efficientad"]:
+        parser.error("The reference-budget profile requires --models efficientad.")
     if args.resume_efficientad_from and (
         args.models != ["efficientad"] or not args.category or args.reuse_completed
     ):

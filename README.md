@@ -93,6 +93,18 @@ Tam modellerin normal validation örneklerindeki sıcak manuel işlem süresi, b
 
 Kapsam dışı deneyde Imagenette2 validation grubunun 400 örneği yakalandı. Normal validation deneme grubunda embedding uzaklığıyla yanlış ret %5 oldu. Bu kontrollü deney, rastgele kamera görüntülerinde güvenilir ret için yeterli kanıt sağlamaz.
 
+### Aydınlatma düzeltmesi deneyi
+
+Önceki stres turuna alınmayan 120 normal validation görüntüsünde, eşik ve ağırlıklar sabitken kategoriye göre pozlama düzeltmesi denendi. Yapay olarak karartılmış PatchCore girdilerinde yanlış alarm %21,7'den %6,7'ye indi. Eşleştirilmiş yapay kusur yakalama %79,2'den %78,3'e değişti. Bunlar sentetik stres ölçümleridir.
+
+Deneysel seçeneği yerel demoda açmak için önce yalnız normal TRAIN görüntülerinden kalibrasyon dosyasını oluşturun. PatchCore ve manuel kategori seçildikten sonra seçenek görünür. Varsayılan kapalıdır.
+
+```powershell
+.venv/Scripts/python.exe scripts/measure_lighting_correction.py --run-id full-01 --calibrate-only
+```
+
+Sentetik stres ölçümünü üretmek için `--calibrate-only` parametresini kaldırın. 70.000 adımlık EfficientAD `reference-budget` profili, yayımdaki adım bütçesiyle ayrı geliştirme koşusu açar. Resmî testte puanlanmış ilk koşu korunur.
+
 ## Kaynaklar ve dağıtım
 
 MVTec AD verisi MVTec Software GmbH tarafından CC BY-NC-SA 4.0 ile yayımlanır. Veri, test maskeleri, indirilen ağırlıklar, checkpoint'ler ve yerel deney çıktıları Git dışında tutulur. İndirme betiği URL, boyut ve SHA-256 bilgisini yerel manifestlere kaydeder. [MVTec AD ve lisans](https://www.mvtec.com/research-teaching/datasets/mvtec-ad) · [Veri ve ağırlık kaynakları](docs/DATA_AND_DOWNLOADS.md)
