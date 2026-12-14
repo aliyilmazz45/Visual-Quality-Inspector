@@ -24,16 +24,21 @@ preferred = os.environ.get("VQI_RUN_ID")
 if not run_names:
     st.info("Hazır model bulunamadı. Eğitim tamamlandıktan sonra bu sayfayı yenileyin.")
     st.stop()
+model_labels = {"efficientad": "EfficientAD", "patchcore": "PatchCore"}
+labels = {row["id"]: row["name_tr"] for row in json.loads(
+    (ROOT / "configs/categories.json").read_text("utf-8"))["categories"]}
+required_models = ["classifier-classifier", *(f"{kind}-{category}"
+                   for kind in model_labels for category in labels)]
+complete_run = next((name for name in run_names if all(
+    (root / name / model / "model.pt").is_file() for model in required_models)), run_names[0])
+default_run = preferred if preferred in run_names else complete_run
 run_id = st.sidebar.selectbox("Eğitim çalışması", run_names,
-                             index=run_names.index(preferred) if preferred in run_names else 0)
+                             index=run_names.index(default_run))
 run = root / run_id
 devices = ["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"]
 device = st.sidebar.selectbox("Çıkarım cihazı", devices)
-model_labels = {"efficientad": "EfficientAD", "patchcore": "PatchCore"}
 available = [kind for kind in model_labels if list(run.glob(f"{kind}-*/model.pt"))]
 algorithm = st.sidebar.radio("Anomali modeli", available or list(model_labels), format_func=model_labels.get)
-labels = {row["id"]: row["name_tr"] for row in json.loads(
-    (ROOT / "configs/categories.json").read_text("utf-8"))["categories"]}
 categories = sorted(path.parent.name.removeprefix(f"{algorithm}-")
                     for path in run.glob(f"{algorithm}-*/model.pt"))
 classifier_path = run / "classifier-classifier/model.pt"
