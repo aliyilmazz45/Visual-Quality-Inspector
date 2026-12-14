@@ -81,7 +81,7 @@ scipy==1.18.1
 sentencepiece==0.2.3
 setuptools==78.1.0
 smmap==5.0.3
-streamlit==1.51.0
+streamlit==1.54.0
 sympy==1.13.1
 tenacity==9.2.1
 threadpoolctl==3.8.0
