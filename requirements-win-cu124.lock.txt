@@ -79,7 +79,7 @@ scikit-image==0.26.0
 scikit-learn==1.10.0
 scipy==1.18.1
 sentencepiece==0.2.3
-setuptools==78.1.0
+setuptools==84.1.0
 smmap==5.0.3
 streamlit==1.51.0
 sympy==1.13.1
