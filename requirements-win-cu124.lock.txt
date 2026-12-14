@@ -56,7 +56,7 @@ open-clip-torch==2.24.0
 opencv-python==5.1.0.95
 packaging==25.0
 pandas==2.3.3
-pillow==12.3.0
+pillow==13.0.0
 propcache==0.5.4
 protobuf==6.33.6
 pyarrow==21.0.0
