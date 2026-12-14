@@ -59,7 +59,7 @@ pandas==2.3.3
 pillow==12.3.0
 propcache==0.5.4
 protobuf==6.33.6
-pyarrow==21.0.0
+pyarrow==23.0.1
 pydeck==0.9.4
 pygments==2.21.0
 pyparsing==3.3.3
