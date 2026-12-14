@@ -31,21 +31,36 @@ devices = ["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"]
 device = st.sidebar.selectbox("Çıkarım cihazı", devices)
 model_labels = {"efficientad": "EfficientAD", "patchcore": "PatchCore"}
 available = [kind for kind in model_labels if list(run.glob(f"{kind}-*/model.pt"))]
-if not available:
-    st.info("Bu çalışmada anomali modeli henüz hazır değil.")
-    st.stop()
-algorithm = st.sidebar.radio("Anomali modeli", available, format_func=model_labels.get)
+algorithm = st.sidebar.radio("Anomali modeli", available or list(model_labels), format_func=model_labels.get)
 labels = {row["id"]: row["name_tr"] for row in json.loads(
     (ROOT / "configs/categories.json").read_text("utf-8"))["categories"]}
 categories = sorted(path.parent.name.removeprefix(f"{algorithm}-")
                     for path in run.glob(f"{algorithm}-*/model.pt"))
 classifier_path = run / "classifier-classifier/model.pt"
-selection = st.sidebar.selectbox("Kategori", (["auto"] if classifier_path.is_file() else []) + categories,
-                                format_func=lambda value: "Otomatik" if value == "auto" else labels[value])
-run_info = json.loads((run / f"{algorithm}-{categories[0]}/run.json").read_text("utf-8"))
-profile = run_info["profile"]
-if profile == "smoke":
+classifier_ready = classifier_path.is_file()
+
+
+def category_label(value):
+    if value == "auto":
+        return "Otomatik" if classifier_ready else "Otomatik (sınıflandırıcı bekleniyor)"
+    return labels[value] if value in categories else f"{labels[value]} (model bekleniyor)"
+
+
+selection = st.sidebar.selectbox("Kategori", ["auto", *labels], format_func=category_label)
+st.sidebar.caption(f"{model_labels[algorithm]} · {len(categories)}/{len(labels)} kategori hazır")
+can_inspect = bool(categories) and (classifier_ready if selection == "auto" else selection in categories)
+if selection == "auto" and not classifier_ready:
+    st.info("Bu eğitim çalışmasında kategori sınıflandırıcısı henüz hazır değil. Modeli hazır bir kategori seçin.")
+elif selection != "auto" and selection not in categories:
+    st.info(f"{labels[selection]} için bu eğitim çalışmasında {model_labels[algorithm]} modeli henüz hazır değil.")
+elif not categories:
+    st.info(f"Bu eğitim çalışmasında henüz hazır {model_labels[algorithm]} modeli yok.")
+sample_category = (categories[0] if selection == "auto" else selection) if can_inspect else None
+run_info_path = run / f"{algorithm}-{categories[0]}/run.json" if categories else None
+run_info = json.loads(run_info_path.read_text("utf-8")) if run_info_path else {}
+if run_info.get("profile") == "smoke":
     st.warning("Pilot modeller kısa eğitimle üretildi. Sonuçlar yalnızca iş akışını göstermek içindir.")
+    st.sidebar.caption("Yeni kategori modellerini görmek için tam eğitim çalışmasını seçin.")
 st.caption("Eğitim kapsamına uygun ürün ve doku görüntüleri yükleyin. Kapsam dışı görüntü reddi doğrulanmadı.")
 
 
@@ -85,12 +100,13 @@ def evaluate(image):
 
 
 def normal_sample():
+    if sample_category is None:
+        return None
     for split in (ROOT / "data/splits").glob("*.json"):
         if digest(split) != run_info["split_sha256"]:
             continue
-        category = categories[0] if selection == "auto" else selection
         for row in json.loads(split.read_text("utf-8"))["rows"]:
-            if row["category"] == category and row["part"] == "val":
+            if row["category"] == sample_category and row["part"] == "val":
                 path = ROOT / "data/raw/mvtec_ad" / row["path"]
                 if path.is_file():
                     return path
@@ -99,7 +115,10 @@ def normal_sample():
 
 def inspect_files(sources):
     st.session_state.current = []
-    for name, source in sources:
+    started = perf_counter()
+    total = len(sources)
+    progress = st.progress(0, text=f"İnceleniyor · 0/{total}")
+    for index, (name, source) in enumerate(sources, start=1):
         try:
             image = open_image(source)
             result, visualization, mask = evaluate(image)
@@ -107,6 +126,9 @@ def inspect_files(sources):
             st.session_state.history.append(dict(filename=name, **result))
         except (OSError, ValueError) as exc:
             st.error(f"{name} · {exc}")
+        progress.progress(index / total, text=f"İnceleniyor · {index}/{total}")
+    progress.empty()
+    st.session_state.elapsed = perf_counter() - started
 
 
 review, history = st.tabs(["İnceleme", "Sonuç geçmişi"])
@@ -115,11 +137,14 @@ if "history" not in st.session_state:
 
 with review:
     uploads = st.file_uploader("Görüntü yükle", ["jpg", "jpeg", "png"], accept_multiple_files=True)
-    if st.button("Görüntüleri incele", type="primary", disabled=not uploads):
-        inspect_files((upload.name, upload) for upload in uploads)
+    if st.button("Görüntüleri incele", type="primary", disabled=not uploads or not can_inspect):
+        inspect_files([(upload.name, upload) for upload in uploads])
     sample = normal_sample()
     if sample and st.button("Normal validation örneğini incele"):
         inspect_files([(sample.name, sample)])
+    if st.session_state.get("current") and "elapsed" in st.session_state:
+        st.caption(f"{len(st.session_state.current)} görüntü işlendi · "
+                   f"Toplam işleme {st.session_state.elapsed:.2f} sn")
     for filename, image, result, visualization, mask in st.session_state.get("current", []):
         with st.expander(f"{filename} · {result['category']} · {result['decision']}", expanded=True):
             columns = st.columns(3)

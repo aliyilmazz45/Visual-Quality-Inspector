@@ -43,12 +43,19 @@ with patch("socket.socket.connect", side_effect=AssertionError("Inference tried 
 os.environ["VQI_RUN_ID"] = args.run_id
 ui = AppTest.from_file(str(ROOT / "scripts/run_app.py"), default_timeout=90).run()
 assert not ui.exception
+assert len(ui.selectbox[2].options) == 16
+assert "Kablo (model bekleniyor)" in ui.selectbox[2].options
+ui.selectbox[2].select("cable").run()
+assert any("Kablo için" in message.value for message in ui.info)
+assert not any(button.label == "Normal validation örneğini incele" for button in ui.button)
+assert next(button for button in ui.button if button.label == "Görüntüleri incele").disabled
 ui.selectbox[2].select("bottle").run()
 next(button for button in ui.button if button.label == "Normal validation örneğini incele").click().run()
 assert not ui.exception and not ui.error
 assert len(ui.session_state.history) == 1
 assert ui.session_state.history[0]["category"] == "Şişe"
 assert len(ui.get("download_button")) == 1
+print(f"CPU, manual first image: {ui.session_state.elapsed:.3f} s", flush=True)
 sample_row = next(row for row in split["rows"] if row["category"] == "bottle" and row["part"] == "val")
 image_bytes = (DATA / sample_row["path"]).read_bytes()
 first = BytesIO(image_bytes)
@@ -61,4 +68,14 @@ with patch("streamlit.file_uploader", return_value=[first, second]):
     next(button for button in ui.button if button.label == "Görüntüleri incele").click().run()
 assert not ui.exception and not ui.error
 assert len(ui.session_state.current) == 2 and len(ui.session_state.history) == 3
+assert ui.session_state.elapsed > 0
+print(f"CPU, automatic two images: {ui.session_state.elapsed:.3f} s", flush=True)
+warm_sample = BytesIO(image_bytes)
+warm_sample.name = "warm.png"
+with patch("streamlit.file_uploader", return_value=[warm_sample]):
+    ui.run()
+    next(button for button in ui.button if button.label == "Görüntüleri incele").click().run()
+assert not ui.exception and not ui.error
+assert len(ui.session_state.current) == 1 and len(ui.session_state.history) == 4
+print(f"CPU, automatic cached single image: {ui.session_state.elapsed:.3f} s", flush=True)
 print("Streamlit manual and automatic category routing, batch, heatmap, mask, history and CSV passed", flush=True)
