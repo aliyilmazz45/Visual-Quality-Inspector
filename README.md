@@ -20,7 +20,7 @@ Doğrulanan ortam Windows 11, Python 3.12, PyTorch 2.6.0 ve Anomalib 2.1.0. Kili
 
 ```powershell
 uv venv --python 3.12 .venv
-uv pip sync --python .venv/Scripts/python.exe requirements-win-cu124.lock.txt --index https://download.pytorch.org/whl/cu124 --default-index https://pypi.org/simple
+uv pip sync --python .venv/Scripts/python.exe requirements-win-cu124.lock.txt
 uv pip check --python .venv/Scripts/python.exe
 .venv/Scripts/python.exe scripts/check_environment.py
 ```
