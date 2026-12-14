@@ -69,13 +69,14 @@ def load_split(path):
     if (len(split["categories"]) != len(set(split["categories"]))
             or not set(split["categories"]) <= set(ALL)):
         raise ValueError("Invalid split categories")
+    data_root = DATA.resolve()
     seen = set()
     for row in split["rows"]:
         relative = Path(row["path"])
         candidate = DATA / relative
         if (row["category"] not in split["categories"]
                 or relative.parent != Path(row["category"], "train", "good")
-                or candidate.resolve().parent != (DATA / relative.parent).absolute()
+                or candidate.resolve().parent != data_root / relative.parent
                 or row["part"] not in {"train", "val"}
                 or row["pixels_sha256"] in seen
                 or digest(candidate) != row["file_sha256"]):
