@@ -62,3 +62,6 @@ scripts/nine_fusion.py ile 6 çiftli kural ve iki tek yöntem kıyaslandı. Geli
 
 ### 4. Çift yönlü aydınlatma ve bulanıklık
 scripts/nine_stress.py, 15 kategoride 59 normal ve aynı fotoğraflara eklenmiş 59 sentetik kusur. EfficientAD 70k/PatchCore temiz yanlış alarm 5/5, 0,70× karanlık 56/14 → düzeltme sonrası 7/4, 1,35× parlak 58/24 → 28/14. Bulanıklıkta 52/54. Yapay kusur yakalama her koşulda 59/59. Bu kolay sentetik örnekler gerçek kusur güvencesi vermiyor. Otomatik düzeltme isteğe bağlı kaldı.
+
+### 5. Örtüşmeli dört bölge pilotu
+scripts/nine_tiles.py. Şişe, kapsül ve metal somunda 32 kontrol çifti. Dört örtüşmeli kırpım (1,6×) ile tam görüntüyü birleştirmek EfficientAD yanlış alarmını 1 → 4 ve PatchCore 3 → 6 yaptı. Dengeli doğruluk %98,44 → %93,75 ve %95,31 → %90,63. Sadece kırpımlarda 32 yapay kusurdan 15 ve 28 yakalandı. Mevcut modeller için tam görüntü korunur.
