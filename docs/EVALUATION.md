@@ -53,3 +53,6 @@ EfficientAD 70k ve PatchCore full-01 için tek katsayı, kategori başına TRAIN
 ### 1. Doku dağılımı ve değerlendirme ayrımı
 scripts/texture_audit.py ile normal deri doğrulama ve test medyan parlaklığı 74,57 → 86,77, kontrast 8,11 → 10,50. Halıda parlaklık 90,15 → 94,79. EfficientAD 70k deri ve halı yanlış alarmı 32/32 ve 16/28. Bu teşhis nedensellik kanıtlamaz. Model değişmedi.
 scripts/nine_data.py yalnız TRAIN/val kullanır. Normal sırasındaki çift indeksler kalibrasyon, 1 mod 4 geliştirme, 3 mod 4 ayrılmış kontrol. Önceden temel model eşiklerinde kullanılmış olan bu veriler bağımsız test sayılmaz. Her normal için tek sentetik eş üretildi. Yeni görüntü kuralı için geliştirme kümesinde normal yanlış alarmı en fazla %10 olan adaylar içinde en yüksek dengeli doğruluk seçilir. Eşitlikte ilk aday korunur. Resmî testten seçim yapılmaz.
+
+### 2. Normal kalibrasyon ve beş eşik kuralı
+scripts/nine_calibration.py. Kalibrasyon 366 normal, geliştirme 182 çift, kontrol 178 çift. EfficientAD orijinal eşik korundu, dengeli doğruluk %96,63. İlk 64 piksel ortalaması %92,98'e geriledi. PatchCore geliştirmede seçilen q99 ile kontrol yanlış alarmı 11 → 6, sentetik yakalama 177/178 sabit, dengeli doğruluk %96,63 → %98,03. Yeni eşik deneysel. Yapay yamalar kolay olduğu için gerçek kusur kazanımı varsayılmadı.
