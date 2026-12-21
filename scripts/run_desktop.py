@@ -22,6 +22,7 @@ from lighting import desktop_exposure
 from mask_focus import focus_threshold
 from mask_agreement import agreement_image
 from vote import decision
+from input_quality import warnings_for
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
 
 BASELINE = "full-01"
@@ -41,6 +42,7 @@ DATA = ROOT / "data/raw/mvtec_ad"
 DEMO = DATA / "cable/test/poke_insulation/000.png"
 DEMO_MASK = DATA / "cable/ground_truth/poke_insulation/000_mask.png"
 HISTORY = {
+    "quality": ("Görüntü uyarısı", "Görüntü kalitesi için deneysel uyarı. Kararı değiştirmez."),
     "filename": ("Görüntü", "Dosya veya örnek adı."),
     "category": ("Kategori", "Otomatik tanınan veya elle seçilen kategori."),
     "model": ("Model", "Kusur kararını veren yöntem."),
@@ -73,6 +75,7 @@ class LocalModels:
     def __init__(self):
         self.root = ROOT / "models/checkpoints"
         self.focus_config = read_json(ROOT / "configs/mask_focus.json")
+        self.quality_ranges = read_json(ROOT / "configs/quality_ranges.json")
         self.labels = {entry["id"]: entry["name_tr"]
                        for entry in read_json(ROOT / "configs/categories.json")["categories"]}
         self.available = {key: {} for key in ("efficientad", "patchcore")}
@@ -159,6 +162,7 @@ class LocalModels:
             raise ValueError(f"{self.labels.get(category, category)} için model hazır değil.")
         light_mode, gain = lighting or ("Kapalı", 1.0)
         target = self.illumination(mode, run, category)
+        quality = ", ".join(warnings_for(image, self.quality_ranges.get(category)))
         input_image, gain, analysis = desktop_exposure(image, target, light_mode, gain)
         if gain != 1.0:
             tensor = RESIZE(input_image)[None].to(device)
@@ -173,7 +177,7 @@ class LocalModels:
             score, values = anomaly(model, kind, tensor)
             threshold = info["image_threshold"]
             pixel_threshold = info["pixel_threshold"]
-            result = dict(filename=path.name, category=self.labels[category], model=MODELS[kind],
+            result = dict(filename=path.name, category=self.labels[category], model=MODELS[kind], quality=quality,
                           decision="Kusurlu" if score > threshold else "Normal", known_decision=reference,
                           anomaly_score=score, threshold=threshold, category_score_uncalibrated=confidence,
                           inference_ms=round((perf_counter() - started) * 1000, 1), exposure_gain=round(gain, 4),
@@ -524,6 +528,9 @@ class Desktop:
                     f"Referans  {brightness('brightness_reference')}     ·     Sonuç  {brightness('brightness_after')}")
         ttk.Label(analysis, text=readings, style="Card.TLabel").pack(anchor="w")
         ttk.Label(analysis, text=first["lighting_reason"], style="CardMuted.TLabel").pack(anchor="w")
+        if first["quality"]:
+            ttk.Label(analysis, text="Girdi uyarısı · " + first["quality"], wraplength=520,
+                      style="Card.TLabel", foreground="#FFCB83").pack(anchor="w")
         can_focus = all(entry[3] is not None for entry in results)
         view = self.mask_view.get() if can_focus else "Standart"
         combined = agreement_image(results[0][2], results[1][2]) if len(results) == 2 else None

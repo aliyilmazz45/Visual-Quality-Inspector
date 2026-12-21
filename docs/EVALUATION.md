@@ -65,3 +65,6 @@ scripts/nine_stress.py, 15 kategoride 59 normal ve aynı fotoğraflara eklenmiş
 
 ### 5. Örtüşmeli dört bölge pilotu
 scripts/nine_tiles.py. Şişe, kapsül ve metal somunda 32 kontrol çifti. Dört örtüşmeli kırpım (1,6×) ile tam görüntüyü birleştirmek EfficientAD yanlış alarmını 1 → 4 ve PatchCore 3 → 6 yaptı. Dengeli doğruluk %98,44 → %93,75 ve %95,31 → %90,63. Sadece kırpımlarda 32 yapay kusurdan 15 ve 28 yakalandı. Mevcut modeller için tam görüntü korunur.
+
+### 6. Uygulama ve CSV için görüntü kalitesi uyarıları
+scripts/nine_quality.py her kategoride 32 normal eğitim fotoğrafından referans üretir. 178 temiz kontrolde 0 uyarı. Aynı örneklerde kontrollü karanlık, düşük kontrast, bulanıklık ve 96 px boyutta 178/178, aşırı parlaklıkta 165/178, gürültüde 135/178 herhangi bir uyarı üretildi. Bozulmanın doğru adlandırılması ve gerçek kusur etkisi ölçülmedi. Engelleme yok.
