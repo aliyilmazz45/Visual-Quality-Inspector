@@ -56,3 +56,6 @@ scripts/nine_data.py yalnız TRAIN/val kullanır. Normal sırasındaki çift ind
 
 ### 2. Normal kalibrasyon ve beş eşik kuralı
 scripts/nine_calibration.py. Kalibrasyon 366 normal, geliştirme 182 çift, kontrol 178 çift. EfficientAD orijinal eşik korundu, dengeli doğruluk %96,63. İlk 64 piksel ortalaması %92,98'e geriledi. PatchCore geliştirmede seçilen q99 ile kontrol yanlış alarmı 11 → 6, sentetik yakalama 177/178 sabit, dengeli doğruluk %96,63 → %98,03. Yeni eşik deneysel. Yapay yamalar kolay olduğu için gerçek kusur kazanımı varsayılmadı.
+
+### 3. Skor birleştirme ve uyuşmazlık uyarısı
+scripts/nine_fusion.py ile 6 çiftli kural ve iki tek yöntem kıyaslandı. Geliştirmede minimum seçildi. Kontrolde dengeli doğruluk %98,88, 3 yanlış alarm, 1 kaçak. scripts/nine_retest.py kayıtlı resmî sonuçlarda sabit kuralın aktarım riskini gösterdi. PatchCore q99 yanlış alarm 68 → 53, kaçak 86 → 152. Minimum kuralı 30 yanlış alarm ama 204 kaçak. Bu nedenle deneyleri otomatik karar olarak dağıtmıyoruz. Masaüstü orijinal kararlar farklıysa inceleme uyarısı verir. Deney seçimi ve standart kararlar ayrı tutulur.

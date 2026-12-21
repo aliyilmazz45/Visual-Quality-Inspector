@@ -21,6 +21,7 @@ from image_zoom import ImageZoom, MapLens
 from lighting import desktop_exposure
 from mask_focus import focus_threshold
 from mask_agreement import agreement_image
+from vote import decision
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
 
 BASELINE = "full-01"
@@ -526,6 +527,12 @@ class Desktop:
         can_focus = all(entry[3] is not None for entry in results)
         view = self.mask_view.get() if can_focus else "Standart"
         combined = agreement_image(results[0][2], results[1][2]) if len(results) == 2 else None
+        if combined is not None:
+            ratios = [row["anomaly_score"] / row["threshold"] for row, *_ in results]
+            _, status = decision(*ratios, "mean")
+            message = ("Kararlar farklı · Elle inceleyin" if status == "İnceleme"
+                       else f"İki modelin ortak kararı · {status}")
+            ttk.Label(analysis, text=message, style="CardTitle.TLabel").pack(anchor="w")
         if can_focus:
             switch = ttk.Frame(analysis, style="Card.TFrame")
             switch.pack(fill="x", pady=(4, 0))
