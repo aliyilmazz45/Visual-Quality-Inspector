@@ -71,3 +71,6 @@ scripts/nine_quality.py her kategoride 32 normal eğitim fotoğrafından referan
 
 ### 7. Kapsam uzaklığı ve gerçek kusur kontrolü
 scripts/nine_scope.py otomatik sınıflandırıcının temsil uzayında 720 normal eğitim görüntüsü ile merkezleri kurar. 366 normal kalibrasyon sonrası eşik 0,08165. Fashion-MNIST 400/400 uyarı, normal kontrol 18/360, gerçek kusurlu ikincil ölçüm 269/1258 (%21,38) uyarı. Bu nedenle görüntüleri reddetmek güvenilir değil. Yalnızca elle doğrulama önerisi ve CSV kaydı var. Elle kategoride ölçülmediği belirtilir.
+
+### 8. RGB ve iki anomali haritasından küçük U-Net eğitimi
+scripts/nine_unet_data.py ve nine_unet.py, 15 kategoride 960 yapay kusur ve 240 normal TRAIN örneği (bazı kaynaklar tekrarlanır), 128 px, 12 dönem, 900 adım, AdamW, BCE + Dice, seed 417. Geliştirmede 12. dönem seçildi. Ayrı 178 yapay kusurda makro Dice %80,02, IoU %68,47 (standart EfficientAD %31,18 ve %19,47). scripts/nine_secondary.py unet ile sabit ağırlık 1258 gerçek kusurda %30,82 Dice, %20,86 IoU ve %24,08 piksel yakalama verdi. Standart EfficientAD %41,41 / %29,77 / %87,98. Örtüşmesiz maske 12 → 176. Sentetikten gerçeğe aktarım zayıf. Checkpoint ve optimizer yerelde saklandı. Standart karar yolu korunur.
