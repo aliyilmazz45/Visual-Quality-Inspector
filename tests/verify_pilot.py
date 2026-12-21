@@ -43,13 +43,17 @@ with patch("socket.socket.connect", side_effect=AssertionError("Inference tried 
 os.environ["VQI_RUN_ID"] = args.run_id
 ui = AppTest.from_file(str(ROOT / "scripts/run_app.py"), default_timeout=90).run()
 assert not ui.exception
-assert len(ui.selectbox[2].options) == 16
-assert "Kablo (model bekleniyor)" in ui.selectbox[2].options
-ui.selectbox[2].select("cable").run()
+def category_picker():
+    return next(widget for widget in ui.selectbox if widget.label == "Kategori")
+
+
+assert len(category_picker().options) == 16
+assert "Kablo (model bekleniyor)" in category_picker().options
+category_picker().select("cable").run()
 assert any("Kablo için" in message.value for message in ui.info)
 assert not any(button.label == "Normal validation örneğini incele" for button in ui.button)
 assert next(button for button in ui.button if button.label == "Görüntüleri incele").disabled
-ui.selectbox[2].select("bottle").run()
+category_picker().select("bottle").run()
 next(button for button in ui.button if button.label == "Normal validation örneğini incele").click().run()
 assert not ui.exception and not ui.error
 assert len(ui.session_state.history) == 1
@@ -62,7 +66,7 @@ first = BytesIO(image_bytes)
 first.name = "first.png"
 second = BytesIO(image_bytes)
 second.name = "second.png"
-ui.selectbox[2].select("auto")
+category_picker().select("auto")
 with patch("streamlit.file_uploader", return_value=[first, second]):
     ui.run()
     next(button for button in ui.button if button.label == "Görüntüleri incele").click().run()

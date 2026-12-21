@@ -13,7 +13,7 @@ SECRET_PATTERNS = {
     "private email": rb"(?i)\b[\w.+-]+@(?:gmail|hotmail|outlook|yahoo)\.[a-z]{2,}\b",
 }
 ROOT_FILES = {".gitignore", "README.md", "requirements.in", "requirements-win-cu130.lock.txt",
-              ".streamlit/config.toml"}
+              ".streamlit/config.toml", "VQI-Masaustu.cmd"}
 PUBLIC_DOCS = {"docs/PROJECT.md", "docs/DATA_AND_DOWNLOADS.md", "docs/EVALUATION.md"}
 
 

@@ -59,7 +59,10 @@ def anomaly(model, kind, tensor):
 
 
 def overlay(image, values, threshold):
-    scaled = np.clip(values / max(threshold, 1e-10) * 0.65, 0, 1)
-    heat = np.stack([scaled, np.clip(2 * scaled - 1, 0, 1), np.zeros_like(scaled)], axis=-1)
+    """Keep the input visible outside the same strict cutoff as the binary mask."""
+    excess = np.clip((values - threshold) / max(abs(threshold), 1e-10), 0, 1)
+    heat = np.stack([np.ones_like(excess), excess, np.zeros_like(excess)], axis=-1)
     layer = Image.fromarray(np.uint8(heat * 255)).resize(image.size, Image.Resampling.BILINEAR)
-    return Image.blend(image, layer, 0.45)
+    opacity = np.where(values > threshold, 110 + 80 * excess, 0)
+    alpha = Image.fromarray(np.uint8(opacity)).resize(image.size, Image.Resampling.NEAREST)
+    return Image.composite(layer, image.convert("RGB"), alpha)

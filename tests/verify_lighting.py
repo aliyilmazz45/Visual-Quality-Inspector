@@ -16,11 +16,18 @@ from vqi_runtime import open_image
 
 os.environ["VQI_RUN_ID"] = "full-01"
 app = AppTest.from_file(str(ROOT / "scripts/run_app.py"), default_timeout=90).run()
-assert not app.exception and not app.checkbox
+def lighting_options():
+    return [widget for widget in app.checkbox if widget.label == "Aydınlatma düzeltmesi (deneysel)"]
+
+
+def category_picker():
+    return next(widget for widget in app.selectbox if widget.label == "Kategori")
+
+
+assert not app.exception and not lighting_options()
 app.radio[0].set_value("patchcore").run()
-app.selectbox[2].select("bottle").run()
-assert app.checkbox[0].label == "Aydınlatma düzeltmesi (deneysel)"
-assert not app.checkbox[0].value
+category_picker().select("bottle").run()
+assert len(lighting_options()) == 1 and not lighting_options()[0].value
 split = load_split(ROOT / "data/splits/all.json")
 row = next(row for row in split["rows"] if row["category"] == "bottle" and row["part"] == "val")
 out = io.BytesIO()
@@ -39,8 +46,8 @@ def inspect():
 
 
 assert inspect()["exposure_gain"] == 1.0
-app.checkbox[0].check().run()
+lighting_options()[0].check().run()
 assert 1 < inspect()["exposure_gain"] <= 1.5
-app.selectbox[2].select("auto").run()
-assert not app.checkbox
+category_picker().select("auto").run()
+assert not lighting_options()
 print("Manual PatchCore lighting correction is opt-in, bounded and recorded in CSV history.")

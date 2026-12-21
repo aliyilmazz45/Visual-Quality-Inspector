@@ -17,6 +17,10 @@ PatchCore referans belleği sadece TRAIN'den. Ürün CNN validation'ı sadece no
 Augmentasyonlar fiziksel anlamı bozmaz; doğrulanmadan agresif dönüşüm/renk bozulması uygulama.
 Seed/config/split hash ve bağımlılık sürümlerini sakla.
 
+## Sabit 70.000 adımlık tekrar ölçümü
+
+`efficientad-70k-01` 15 kategoride önceden sabitlenen 70.000 adımı tamamladığında `--report-reference-budget` ile ayrı raporlanabilir. Denetim, test görüntülerini okumadan önce tüm eğitim artefaktlarındaki adım, profil, seed ve bölmeyi ve `full-01` sınıflandırıcısının hash'ini doğrular. Mevcut normal validation kuralı eşikleri belirler. Rapor `secondary_fixed_budget_retest` olarak işaretlenir çünkü resmî test daha önce `full-01` için ölçüldü. Bu sonuç yeni bağımsız test veya model seçimi için kullanılmaz. PyTorch/CUDA ortamı da koşular arasında değiştiği için gözlenen fark tek başına eğitim adımına atfedilemez.
+
 ## Nihai ölçütler
 - Ürün sınıflandırma: accuracy, macro F1, confusion matrix; normal/kusurlu test alt grupları ayrı.
 - Görüntü kusur tespiti: AUROC, sabit eşikte precision/recall/F1/accuracy, false positive rate.
@@ -38,3 +42,10 @@ Tüm test kategorileri raporlanır; zayıflar gizlenmez. Tamamlanmayan eğitim v
 - Kapsam deneyi, normal eğitim embedding'lerinden kategori merkezleri çıkarır. Normal validation her kategori içinde kalibrasyon ve değerlendirmeye ayrılır. Eşikler kalibrasyonun %95 yüzdeliğinden gelir. Kapsam dışı küme Imagenette2 validation'dan sınıf başına 40 örnektir. Bu deney otomatik ret kuralı olarak uygulamaya bağlanmadı.
 - Bozulma deneyi, 45 normal validation görüntüsünü özgün veri, Gaussian bulanıklık (yarıçap 3) ve karartma (parlaklık katsayısı 0,7) altında eşleştirir. Sabit anomali eşikleri ve gerçek kategori kullanılır. Ölçülen oran normal görüntüde yanlış alarmdır.
 - Aydınlatma düzeltmesi deneyi, ilk stres testinde kullanılan üç validation örneğini atlar ve sonraki sekiz örneği kategori başına sabitler. İlk 48 fit görüntüsünün medyan parlaklığı referanstır. Girdi parlaklığı referansın %85'inin altındaysa en fazla 1,5 katsayısıyla düzeltilir. Dondurulan eşikler, özgün ve 0,7 katsayısıyla karartılmış görüntülerde düzeltmeli ve düzeltmesiz uygulanır. Eşleştirilmiş sentetik kopyala-yapıştır yaması, gerçek kusur performansından ayrı bir kayıp kontrolüdür. Resmî test dosyaları bu deneye girmez.
+
+## Maske odaklama deneyi — 2026-12-21
+
+EfficientAD 70k ve PatchCore full-01 için tek katsayı, kategori başına TRAIN/val ilk 8 yapay yamanın ortalama Dice değeriyle seçildi. Sonraki 4 ayrı örnek kontrol içindir. Bu doğrulama fotoğrafları temel model kalibrasyonunda daha önce kullanılmıştır. Yeni karar sınırı, sabit piksel eşiği ve medyan + katsayı × (tepe − medyan) değerlerinin büyüğüdür. Adaylar ve sabit seçimler configs/mask_focus.json içinde saklanır. Standart maske varsayılan kalır. Odaklı görünüm isteğe bağlıdır. İki yöntemin de tüm 15 kategoride ve gerçek kategoriyle, 1258 kusurlu görüntüde eşleştirilmiş ikincil ölçümü raporlanır. Dice, IoU, piksel yakalama, piksel kesinliği ve tamamen kaçan maske sayısı izlenir. Teste göre ayar ya da kategori seçilmez.
+
+## İki modelin aynı anda gösterimi
+2026-12-21. Karşılaştırma modunda 70k EfficientAD ile full-01 PatchCore standart eşik maskelerinin kesişimi beyaz, yalnız EfficientAD mavi, yalnız PatchCore turuncu. Tüm renkli ve beyaz bölgeler birleşimi verir. Katsayı, kategori seçimi ve eşik ayarı yok. Görüntü kararı değişmez. Sabit karşılaştırma, daha önce kullanılan 1258 kusurlu test örneği ve 467 normal üzerinde gerçek kategoriyle yapılır. Örtüşme, yakalama, kesinlik, tamamen kaçan maske sayısı ve normal fotoğraflarda işaretlenen alan izlenir. İki görünüm ayrı ayrı raporlanır.

@@ -10,7 +10,7 @@ from PIL import Image
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
 
 from download_resources import ROOT, digest, write_json
-from prepare_splits import DATA, audit_test, load_split
+from prepare_splits import CONFIG, DATA, audit_test, load_split
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_image
 
 
@@ -38,20 +38,39 @@ def evaluate(args):
     root = ROOT / "models/checkpoints" / args.run_id
     paths = {category: root / f"{args.model}-{category}" / "model.pt" for category in categories}
     classifier_path = root / "classifier-classifier/model.pt"
+    reference = args.report_reference_budget
+    if reference:
+        classifier_path = ROOT / "models/checkpoints/full-01/classifier-classifier/model.pt"
+        baseline = json.loads((ROOT / "results/full-01-efficientad.json").read_text("utf-8"))
+        baseline_hashes = {key.replace("\\", "/"): value for key, value in baseline["artifact_hashes"].items()}
+        expected = baseline_hashes["classifier-classifier/model.pt"]
+        if baseline["split_sha256"] != split_hash or digest(classifier_path) != expected:
+            raise ValueError("The frozen full-01 classifier or split changed.")
+    output = ROOT / "results" / f"{args.run_id}-{args.model}.json"
+    if output.exists():
+        raise FileExistsError(output)
     # Verify manifests and freeze artifact bytes before reading any test file.
     all_paths = [classifier_path, *paths.values()]
     hashes = {}
     for path in all_paths:
         run = json.loads((path.parent / "run.json").read_text("utf-8"))
-        if run["status"] != "complete" or run["profile"] != "full" or run["split_sha256"] != split_hash:
-            raise ValueError(f"Final test requires a complete full-profile model and matching split: {path}")
-        hashes[str(path.relative_to(root))] = digest(path)
+        is_reference_artifact = reference and path != classifier_path
+        profile = "reference-budget" if is_reference_artifact else "full"
+        if run["status"] != "complete" or run["profile"] != profile or run["split_sha256"] != split_hash:
+            raise ValueError(f"Evaluation requires a complete {profile} model and matching split: {path}")
+        if is_reference_artifact and (
+            run.get("step") != 70_000 or run.get("config") != CONFIG["reference-budget"]
+            or run.get("seed") != CONFIG["seed"] or run.get("kind") != "efficientad"
+            or run.get("categories") != [path.parent.name.removeprefix("efficientad-")]
+        ):
+            raise ValueError(f"Reference report requires the fixed 70,000-step experiment: {path}")
+        name = ("full-01/classifier-classifier/model.pt" if reference and path == classifier_path
+                else str(path.relative_to(root)))
+        hashes[name] = digest(path)
     classifier, _ = load_checkpoint(classifier_path, args.device)
     # Audit integrity and exact decoded overlap before any model scores are produced.
-    cases = audit_test(split_file, ROOT / f"results/{args.scope}-integrity.json")
-    output = ROOT / "results" / f"{args.run_id}-{args.model}.json"
-    if output.exists():
-        raise FileExistsError(output)
+    audit_id = args.run_id if reference else args.scope
+    cases = audit_test(split_file, ROOT / f"results/{audit_id}-integrity.json")
     rows = {"oracle": [], "automatic": []}
     pixel_aurocs = {route: {} for route in rows}
     model_cache = {}
@@ -92,6 +111,11 @@ def evaluate(args):
                 pixel_aurocs[route][actual] = float(roc_auc_score(
                     np.concatenate(pixel_truth), np.concatenate(values)))
     output_data = dict(split_sha256=split_hash, artifact_hashes=hashes)
+    if reference:
+        output_data.update(
+            evaluation_role="secondary_fixed_budget_retest",
+            frozen_classifier_run="full-01", steps_per_category=70_000,
+        )
     oracle = rows["oracle"]
     actual = [row["actual_category"] for row in oracle]
     predicted = [row["predicted_category"] for row in oracle]
@@ -126,7 +150,13 @@ if __name__ == "__main__":
     parser.add_argument("--model", choices=["efficientad", "patchcore"], required=True)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--final-test", action="store_true", required=True)
+    parser.add_argument("--report-reference-budget", action="store_true",
+                        help="Report the fixed 70,000-step run on the reused official test. No model selection.")
     args = parser.parse_args()
     if Path(args.run_id).name != args.run_id or args.run_id in {".", ".."}:
         parser.error("run-id must be a directory name")
+    if args.report_reference_budget and (
+        args.scope != "all" or args.model != "efficientad" or args.run_id == "full-01"
+    ):
+        parser.error("The reference report requires all categories and a separate EfficientAD run.")
     evaluate(args)
