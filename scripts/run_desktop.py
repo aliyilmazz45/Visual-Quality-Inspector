@@ -42,6 +42,7 @@ DATA = ROOT / "data/raw/mvtec_ad"
 DEMO = DATA / "cable/test/poke_insulation/000.png"
 DEMO_MASK = DATA / "cable/ground_truth/poke_insulation/000_mask.png"
 HISTORY = {
+    "scope": ("Kapsam", "Otomatik full-01 sınıflandırıcısında kategori merkezine uzaklık uyarısı."),
     "quality": ("Görüntü uyarısı", "Görüntü kalitesi için deneysel uyarı. Kararı değiştirmez."),
     "filename": ("Görüntü", "Dosya veya örnek adı."),
     "category": ("Kategori", "Otomatik tanınan veya elle seçilen kategori."),
@@ -76,6 +77,11 @@ class LocalModels:
         self.root = ROOT / "models/checkpoints"
         self.focus_config = read_json(ROOT / "configs/mask_focus.json")
         self.quality_ranges = read_json(ROOT / "configs/quality_ranges.json")
+        scope = read_json(self.root / BASELINE / "scope-centers.json")
+        self.scope = None
+        if scope and (self.root / BASELINE / "classifier-classifier/model.pt").exists():
+            if scope.get("classifier") == digest(self.root / BASELINE / "classifier-classifier/model.pt"):
+                self.scope = scope
         self.labels = {entry["id"]: entry["name_tr"]
                        for entry in read_json(ROOT / "configs/categories.json")["categories"]}
         self.available = {key: {} for key in ("efficientad", "patchcore")}
@@ -148,6 +154,7 @@ class LocalModels:
         image = open_upload(path)
         tensor = RESIZE(image)[None].to(device)
         classifier_run = None
+        scope_status = "Ölçülmedi"
         confidence = None
         if category is None:
             classifier_run = self.classifier(mode, run)
@@ -155,7 +162,16 @@ class LocalModels:
                 raise ValueError("Otomatik kategori için sınıflandırıcı hazır değil.")
             network, info = self.load(classifier_run, "classifier-classifier", device)
             with torch.inference_mode():
-                probabilities = network(NORMALIZE(tensor)).softmax(1).flatten()
+                features = []
+                hook = network.avgpool.register_forward_hook(lambda module, args, out: features.append(out.flatten(1)))
+                try:
+                    probabilities = network(NORMALIZE(tensor)).softmax(1).flatten()
+                finally:
+                    hook.remove()
+                if classifier_run == BASELINE and self.scope:
+                    centers = torch.tensor(self.scope["centers"], device=device)
+                    distance = 1 - (torch.nn.functional.normalize(features[0], dim=1) @ centers.T).max().item()
+                    scope_status = "Kontrol önerilir" if distance > self.scope["threshold"] else "Uyarı yok"
                 index = int(probabilities.argmax())
                 category, confidence = info["categories"][index], float(probabilities[index])
         if category not in self.available[mode][run]:
@@ -182,7 +198,7 @@ class LocalModels:
                           anomaly_score=score, threshold=threshold, category_score_uncalibrated=confidence,
                           inference_ms=round((perf_counter() - started) * 1000, 1), exposure_gain=round(gain, 4),
                           lighting_mode=light_mode, run_id=model_run, classifier_run_id=classifier_run,
-                          inspection_id=inspection, **analysis)
+                          inspection_id=inspection, scope=scope_status, **analysis)
             fraction = self.focus_fraction(model_run, kind, category, info.get("split_sha256"))
             def render(limit):
                 mask = Image.fromarray(np.uint8(values > limit) * 255)
@@ -531,6 +547,9 @@ class Desktop:
         if first["quality"]:
             ttk.Label(analysis, text="Girdi uyarısı · " + first["quality"], wraplength=520,
                       style="Card.TLabel", foreground="#FFCB83").pack(anchor="w")
+        if first["scope"] == "Kontrol önerilir":
+            ttk.Label(analysis, text="Kategori belirsiz · Ürünü elle doğrulayın. Kusur da bu uyarıyı tetikleyebilir.",
+                      style="Card.TLabel", foreground="#FFCB83", wraplength=520).pack(anchor="w")
         can_focus = all(entry[3] is not None for entry in results)
         view = self.mask_view.get() if can_focus else "Standart"
         combined = agreement_image(results[0][2], results[1][2]) if len(results) == 2 else None

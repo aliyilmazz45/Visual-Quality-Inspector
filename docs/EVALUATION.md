@@ -68,3 +68,6 @@ scripts/nine_tiles.py. Şişe, kapsül ve metal somunda 32 kontrol çifti. Dört
 
 ### 6. Uygulama ve CSV için görüntü kalitesi uyarıları
 scripts/nine_quality.py her kategoride 32 normal eğitim fotoğrafından referans üretir. 178 temiz kontrolde 0 uyarı. Aynı örneklerde kontrollü karanlık, düşük kontrast, bulanıklık ve 96 px boyutta 178/178, aşırı parlaklıkta 165/178, gürültüde 135/178 herhangi bir uyarı üretildi. Bozulmanın doğru adlandırılması ve gerçek kusur etkisi ölçülmedi. Engelleme yok.
+
+### 7. Kapsam uzaklığı ve gerçek kusur kontrolü
+scripts/nine_scope.py otomatik sınıflandırıcının temsil uzayında 720 normal eğitim görüntüsü ile merkezleri kurar. 366 normal kalibrasyon sonrası eşik 0,08165. Fashion-MNIST 400/400 uyarı, normal kontrol 18/360, gerçek kusurlu ikincil ölçüm 269/1258 (%21,38) uyarı. Bu nedenle görüntüleri reddetmek güvenilir değil. Yalnızca elle doğrulama önerisi ve CSV kaydı var. Elle kategoride ölçülmediği belirtilir.

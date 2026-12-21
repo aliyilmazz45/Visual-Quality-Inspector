@@ -52,3 +52,6 @@ data/raw dizinine yazılmış test dosyaları veri erişimi demektir; içerikler
 
 ## Çalıştırılabilir araçlar
 Kurulum, indirme, ayrım, arşiv temizleme, eğitim, kapalı test ve demo komutları README'dedir. Kaynaklar yerel dizinlerine otomatik konur.
+
+### Ek kapsam kontrolü
+Fashion-MNIST, Zalando Research, MIT. Kaynak https://github.com/zalandoresearch/fashion-mnist ve lisans https://github.com/zalandoresearch/fashion-mnist/blob/master/LICENSE . Yalnız test görüntüleri, t10k-images-idx3-ubyte.gz (4.422.102 bayt), SHA256 346e55b948d973a97e58d2351dde16a484bd415d4595297633bb08f03db6a073. Yerel data/auxiliary/fashion-test.gz. Görüntüler yeniden yayımlanmaz. Her 25. örnek kullanılır.
