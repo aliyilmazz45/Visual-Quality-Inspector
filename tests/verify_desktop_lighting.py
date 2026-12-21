@@ -1,5 +1,6 @@
 """Local desktop smoke test requiring full checkpoints and demo images."""
 import csv
+import os
 import sys
 import time
 from pathlib import Path
@@ -36,6 +37,7 @@ def main():
     models = LocalModels()
     root = tk.Tk()
     app = Desktop(root, models)
+    app.device.set(os.environ.get("VQI_TEST_DEVICE","cpu"))
     root.geometry("1100x620")
     samples = ROOT / "deliverables/Ornek-Goruntuler/Normal"
     dark = samples / "isik_grid_dusuk_isik_01.png"
@@ -111,6 +113,8 @@ def main():
             assert len(saved) == 7 and saved[1]["lighting_mode"] == "Otomatik"
             assert saved[1]["lighting_reason"] and float(saved[1]["brightness_after"]) > float(saved[1]["brightness_before"])
             assert saved[1]["brightness_reference"] == saved[2]["brightness_reference"]
+            assert saved[1]["scope"] in ("Kontrol önerilir","Uyarı yok")
+            assert saved[-1]["scope"] == "Ölçülmedi" and "quality" in saved[0]
             print("PASS")
     finally:
         app.close()

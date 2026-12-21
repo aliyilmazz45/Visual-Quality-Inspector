@@ -21,7 +21,7 @@ from image_zoom import ImageZoom, MapLens
 from lighting import desktop_exposure
 from mask_focus import focus_threshold
 from mask_agreement import agreement_image
-from vote import decision
+from vote import decision as combined_decision
 from input_quality import warnings_for
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
 
@@ -555,7 +555,7 @@ class Desktop:
         combined = agreement_image(results[0][2], results[1][2]) if len(results) == 2 else None
         if combined is not None:
             ratios = [row["anomaly_score"] / row["threshold"] for row, *_ in results]
-            _, status = decision(*ratios, "mean")
+            _, status = combined_decision(*ratios, "mean")
             message = ("Kararlar farklı · Elle inceleyin" if status == "İnceleme"
                        else f"İki modelin ortak kararı · {status}")
             ttk.Label(analysis, text=message, style="CardTitle.TLabel").pack(anchor="w")
