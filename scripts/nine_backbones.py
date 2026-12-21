@@ -33,9 +33,9 @@ def network(name):
 
 
 @torch.inference_mode()
-def fit_bank(model,cat):
+def fit_bank(model,cat,limit=48):
     # Same spatial positions and fixed 512 reference vectors for each backbone.
-    examples = paths(cat,"train")[:48]
+    examples = paths(cat,"train")[:limit]
     gen = torch.Generator().manual_seed(SEED+cats.index(cat))
     embeddings = []
     for i in range(0,len(examples),4):

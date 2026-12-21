@@ -25,17 +25,22 @@ def decode(item):
     return im,truth,pixel_hash
 
 
-def evaluate(mode):
-    dest = CACHE/f"secondary-{mode}.json"
+def evaluate(mode, wide_all=False):
+    if wide_all and mode != "wide_resnet50_2":
+        raise ValueError("--wide-all requires wide_resnet50_2")
+    tag = "wide-all" if wide_all else mode
+    dest = CACHE/f"secondary-{tag}.json"
     if dest.exists():
         raise FileExistsError(dest)
     run = SEG
     if mode != "unet":
         from nine_backbones import RUN, network, WEIGHTS
         run = RUN
+        if wide_all:
+            from fit_wide_all import RUN as run
     meta = json.loads((run/"run.json").read_text("utf8"))
     assert meta["status"]=="complete"
-    report = dict(role="secondary_retest",mode=mode,pid=os.getpid(),device=DEVICE,
+    report = dict(role="secondary_retest",mode=tag,pid=os.getpid(),device=DEVICE,
                   manifest=digest(run/"run.json"),categories={})
     print(report,flush=True)
     if mode=="unet":
@@ -85,7 +90,7 @@ def evaluate(mode):
                        missed=int((sm[:,0]==0).sum()),normal_area=float(predicted[~bad].mean()))
             report["categories"][cat]=row
             print(cat,totals,flush=True)
-            write_json(CACHE/f"secondary-{mode}-progress.json",report)
+            write_json(CACHE/f"secondary-{tag}-progress.json",report)
     assert totals==[1258,467]
     rows=list(report["categories"].values())
     summary=dict(macro=np.mean([r["metrics"] for r in rows],axis=0).tolist(),
@@ -101,4 +106,5 @@ def evaluate(mode):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("mode",choices=["unet","resnet18","wide_resnet50_2"])
-    evaluate(parser.parse_args().mode)
+    parser.add_argument("--wide-all", action="store_true")
+    evaluate(**vars(parser.parse_args()))
