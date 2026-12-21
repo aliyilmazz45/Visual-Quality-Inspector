@@ -49,3 +49,7 @@ EfficientAD 70k ve PatchCore full-01 için tek katsayı, kategori başına TRAIN
 
 ## İki modelin aynı anda gösterimi
 2026-12-21. Karşılaştırma modunda 70k EfficientAD ile full-01 PatchCore standart eşik maskelerinin kesişimi beyaz, yalnız EfficientAD mavi, yalnız PatchCore turuncu. Tüm renkli ve beyaz bölgeler birleşimi verir. Katsayı, kategori seçimi ve eşik ayarı yok. Görüntü kararı değişmez. Sabit karşılaştırma, daha önce kullanılan 1258 kusurlu test örneği ve 467 normal üzerinde gerçek kategoriyle yapılır. Örtüşme, yakalama, kesinlik, tamamen kaçan maske sayısı ve normal fotoğraflarda işaretlenen alan izlenir. İki görünüm ayrı ayrı raporlanır.
+
+### 1. Doku dağılımı ve değerlendirme ayrımı
+scripts/texture_audit.py ile normal deri doğrulama ve test medyan parlaklığı 74,57 → 86,77, kontrast 8,11 → 10,50. Halıda parlaklık 90,15 → 94,79. EfficientAD 70k deri ve halı yanlış alarmı 32/32 ve 16/28. Bu teşhis nedensellik kanıtlamaz. Model değişmedi.
+scripts/nine_data.py yalnız TRAIN/val kullanır. Normal sırasındaki çift indeksler kalibrasyon, 1 mod 4 geliştirme, 3 mod 4 ayrılmış kontrol. Önceden temel model eşiklerinde kullanılmış olan bu veriler bağımsız test sayılmaz. Her normal için tek sentetik eş üretildi. Yeni görüntü kuralı için geliştirme kümesinde normal yanlış alarmı en fazla %10 olan adaylar içinde en yüksek dengeli doğruluk seçilir. Eşitlikte ilk aday korunur. Resmî testten seçim yapılmaz.
