@@ -55,3 +55,6 @@ Kurulum, indirme, ayrım, arşiv temizleme, eğitim, kapalı test ve demo komutl
 
 ### Ek kapsam kontrolü
 Fashion-MNIST, Zalando Research, MIT. Kaynak https://github.com/zalandoresearch/fashion-mnist ve lisans https://github.com/zalandoresearch/fashion-mnist/blob/master/LICENSE . Yalnız test görüntüleri, t10k-images-idx3-ubyte.gz (4.422.102 bayt), SHA256 346e55b948d973a97e58d2351dde16a484bd415d4595297633bb08f03db6a073. Yerel data/auxiliary/fashion-test.gz. Görüntüler yeniden yayımlanmaz. Her 25. örnek kullanılır.
+
+### Wide ResNet 50-2
+Torchvision ImageNet1K V1, https://download.pytorch.org/models/wide_resnet50_2-95faca4d.pth . SHA256 95faca4d11227dddf8633dbb5ff6c8a9003c1aa5b8945c73834b8007b10950b8. Yerel Torch önbelleğindeki ağırlık kullanıldı. Torchvision kod lisansı BSD-3-Clause, https://github.com/pytorch/vision/blob/main/LICENSE . Model ve eğitim verisinin kullanım koşulları ayrıca geçerlidir. Ağırlıklar Git ile dağıtılmaz.

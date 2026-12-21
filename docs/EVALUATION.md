@@ -74,3 +74,6 @@ scripts/nine_scope.py otomatik sınıflandırıcının temsil uzayında 720 norm
 
 ### 8. RGB ve iki anomali haritasından küçük U-Net eğitimi
 scripts/nine_unet_data.py ve nine_unet.py, 15 kategoride 960 yapay kusur ve 240 normal TRAIN örneği (bazı kaynaklar tekrarlanır), 128 px, 12 dönem, 900 adım, AdamW, BCE + Dice, seed 417. Geliştirmede 12. dönem seçildi. Ayrı 178 yapay kusurda makro Dice %80,02, IoU %68,47 (standart EfficientAD %31,18 ve %19,47). scripts/nine_secondary.py unet ile sabit ağırlık 1258 gerçek kusurda %30,82 Dice, %20,86 IoU ve %24,08 piksel yakalama verdi. Standart EfficientAD %41,41 / %29,77 / %87,98. Örtüşmesiz maske 12 → 176. Sentetikten gerçeğe aktarım zayıf. Checkpoint ve optimizer yerelde saklandı. Standart karar yolu korunur.
+
+### 9. İki PatchCore omurgası ve son ölçüm raporu
+scripts/nine_backbones.py. ResNet18 ve WideResNet50-2 için her sınıfta aynı 48 normal ve 512 vektör. 178 yapay kontrol çiftinde iki omurganın dengeli doğruluğu %95,22. Makro Dice %21,79 → %18,18. Dondurulmuş ikincil ölçümde 1725 gerçek görüntüde doğruluk %77,45 → %83,65, kusur F1 %83,09 → %88,15, makro Dice %37,97 → %35,51. Tam eğitim bütçeli arşiv PatchCore %91,07 doğruluk ve %93,84 F1. Farklı bütçeler aynı deney sayılmaz. Deneyler uygulamada varsayılan yapılmadı. scripts/report_nine.py ve tests/verify_nine.py kontrolü geçti.

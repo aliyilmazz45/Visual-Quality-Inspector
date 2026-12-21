@@ -47,6 +47,19 @@ def verify():
     run=read(ROOT/"models/checkpoints/nine-mask-01/run.json")
     assert run["status"]=="complete" and run["step"]==900
     assert run["best_epoch"]==1+int(np.argmax(np.array(run["loss"])[:,1]))
+    banks=read(ROOT/"models/checkpoints/nine-bank-01/run.json")
+    assert banks["status"]=="complete" and len(banks["results"])==30
+    for key in ("unet","resnet18","wide_resnet50_2"):
+        archive=read(CACHE/f"secondary-{key}.json")
+        assert set(archive["categories"])==set(cats)
+        rows=list(archive["categories"].values())
+        assert sum(r["n"] for r in rows)==1258
+        assert np.allclose(np.mean([r["metrics"] for r in rows],axis=0),archive["summary"]["macro"])
+        if key!="unet":
+            tp,fp=[sum(r[v] for r in rows) for v in ("tp","fp")]
+            assert np.isclose(archive["summary"]["accuracy"],(tp+467-fp)/1725)
+    report=(ROOT/"deliverables/VQI-dokuz-deney.html").read_text("utf8")
+    assert report.count("<details>")==15
     print("PASS",counts)
 
 

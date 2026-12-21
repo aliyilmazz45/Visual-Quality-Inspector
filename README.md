@@ -139,3 +139,30 @@ Yayın öncesi Git indeksini `python scripts/check_publish.py` ile kontrol edebi
 | `scripts/` | Veri hazırlama, eğitim, çıkarım, değerlendirme ve demo |
 | `tests/` | Checkpoint yükleme, çevrimdışı çıkarım ve arayüz kontrolleri |
 | `docs/` | Kapsam, kaynaklar ve değerlendirme protokolü |
+
+## Dokuz geliştirme deneyi
+
+Masaüstünde iki model farklı karar verdiğinde elle inceleme önerilir. Kalite ve kapsam uyarıları görüntüyü engellemez. Kapsam kontrolü otomatik full-01 sınıflandırıcısı ve yerel scope-centers.json gerektirir. Manuel kategoride kapsam ölçülmez. Deneysel eşikler, U-Net ve küçük PatchCore bellekleri normal uygulama kararlarını değiştirmez.
+
+Kayıtlı ölçümlerden çevrimdışı raporu yeniden oluşturmak için proje kökünde aşağıdaki komutları çalıştırın.
+
+```powershell
+.venv-demo\Scripts\python.exe scripts/report_nine.py
+.venv-demo\Scripts\python.exe tests/verify_nine.py
+```
+
+Rapor deliverables/VQI-dokuz-deney.html dosyasına yazılır. Yeniden üretim için arşivlenmiş full-01 ve efficientad-70k-01 ağırlıkları ile özgün split ve yerel değerlendirme JSON dosyaları gerekir. Kaynak kod tek başına veri veya model içermez.
+
+Temiz bir deney alanında Python betiklerinin sırası aşağıdadır. Mevcut tamamlanmış çalışmaları koruyun. nine_data ve nine_unet_data önbellekleri veri veya model değişiminde yeni bir deney alanı gerektirir.
+
+1. scripts/texture_audit.py ve scripts/nine_data.py
+2. scripts/nine_calibration.py
+3. scripts/nine_fusion.py ve yalnız donmuş kararlar için scripts/nine_retest.py
+4. scripts/nine_stress.py
+5. scripts/nine_tiles.py
+6. scripts/nine_quality.py
+7. scripts/nine_scope.py
+8. scripts/nine_unet_data.py ve scripts/nine_unet.py
+9. scripts/nine_backbones.py
+
+Sabit modellerin ikincil ölçümü scripts/nine_secondary.py betiğine sırayla unet, resnet18 ve wide_resnet50_2 argümanları verilerek yapılır. Seçim için resmî test kullanmayın. Ayrıntılı kararlar ve sonuçlar docs/EVALUATION.md dosyasındadır.
