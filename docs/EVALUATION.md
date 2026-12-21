@@ -77,3 +77,17 @@ scripts/nine_unet_data.py ve nine_unet.py, 15 kategoride 960 yapay kusur ve 240 
 
 ### 9. İki PatchCore omurgası ve son ölçüm raporu
 scripts/nine_backbones.py. ResNet18 ve WideResNet50-2 için her sınıfta aynı 48 normal ve 512 vektör. 178 yapay kontrol çiftinde iki omurganın dengeli doğruluğu %95,22. Makro Dice %21,79 → %18,18. Dondurulmuş ikincil ölçümde 1725 gerçek görüntüde doğruluk %77,45 → %83,65, kusur F1 %83,09 → %88,15, makro Dice %37,97 → %35,51. Tam eğitim bütçeli arşiv PatchCore %91,07 doğruluk ve %93,84 F1. Farklı bütçeler aynı deney sayılmaz. Deneyler uygulamada varsayılan yapılmadı. scripts/report_nine.py ve tests/verify_nine.py kontrolü geçti.
+
+## 2026-12-22 · Tek modelle kategori yönlendirmesi
+
+Önce full-01 ResNet18, sonra configs/fast_routes.json tablosundan bir model ve ilk maske görünümü. Metal somun, halı, ızgara ve deride EfficientAD 70K odaklı, karoda EfficientAD 70K standart, diğer on kategoride PatchCore full-01 standart. Elle kategori seçilirse sınıflandırıcı atlanır. Aydınlatma kapalı. Model ya da maske seçimi için resmî test okunmaz.
+
+scripts/fit_routes.py ile seed 417 kullanıldı. TRAIN normal doğrulamasında kategori içinde sıfır tabanlı 4k+1 geliştirme, 4k+3 kontrol. Üç parlaklık ve yapay kusur şiddetiyle 182 × 3 ve 178 × 3 çift. Kontrol kaynakları önceki eşik kalibrasyonuyla kesişebilir. Geliştirme puanı %45 dengeli doğruluk, %20 F1, %15 görüntü AUROC, %10 Dice ve %10 IoU. Odaklı maske için Dice artmalı, IoU düşmemeli ve piksel duyarlılığı en fazla 10 puan azalmalı. Bu koruma yapay geliştirme örneklerinde geçerli. Kontrolde hızlı akış makro dengeli doğruluk %84,61 ve Dice %30,73. Gerçek kusurlara aynı kazanım garanti edilemez.
+
+Arşivdeki 1725 otomatik kategori tahmininde iki yöntemin kategori ve örnek kimlikleri doğrulandı. İkincil değerlendirmede hızlı akış doğruluk %90,61, toplu kusur F1 %93,56, kategori makro F1 %94,19, görüntü AUROC %98,29, piksel AUROC %96,84, Dice %41,34, IoU %29,11. Kaçan 82, yanlış alarm 80. PatchCore 86 ve 68. Eşik ve model seçimi bu sonuçlara göre değiştirilmedi. Görünüm elle değişirse karar aynı kalır.
+
+CUDA, bellekteki modeller, 15 normal doğrulama görüntüsü × 3 dönüşümlü tekrar. Dosya okuma, otomatik kategori ve önizleme dahil, ilk yükleme ve Tk çizimi hariç. Medyan / p95 ms olarak hızlı 120,4 / 166,2, aynı model elle 120,1 / 170,8, yan yana 161,7 / 251,5. Kategori geçişi yükleme gerektirebilir.
+
+### WideResNet50-2 ek deneyi
+
+scripts/fit_wide_all.py ile sabit ImageNet omurgası ve 512 vektör, toplam 720 yerine 2903 TRAIN kaynağı. Kalibrasyon yöntemi sabit. scripts/nine_secondary.py wide_resnet50_2 --wide-all ile bilinen kategoride ikincil doğruluk %83,65 → %86,38, F1 %88,15 → %90,52, makro Dice %35,51 → %33,45, IoU %24,65 → %22,77. Kaçan 209 → 136, yanlış alarm 73 → 99. Bu deney hızlı yol dışında tutuldu.

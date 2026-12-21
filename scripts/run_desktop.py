@@ -27,7 +27,7 @@ from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload
 
 BASELINE = "full-01"
 REFERENCE = "efficientad-70k-01"
-MODELS = {"efficientad": "EfficientAD", "patchcore": "PatchCore", "compare": "İkisi yan yana"}
+MODELS = {"efficientad": "EfficientAD", "patchcore": "PatchCore", "compare": "İkisi yan yana", "fast": "Hızlı otomatik"}
 LIMIT = 12
 GAINS = {f"{n / 100:.2f}×".replace(".", ","): n / 100 for n in range(50, 151, 5)}
 LENS_LEVELS = {"1,25×": 1.25, "1,5×": 1.5, "2×": 2, "2,5×": 2.5, "3×": 3, "4×": 4}
@@ -48,6 +48,7 @@ HISTORY = {
     "category": ("Kategori", "Otomatik tanınan veya elle seçilen kategori."),
     "model": ("Model", "Kusur kararını veren yöntem."),
     "decision": ("Karar", "Skor görüntü eşiğini aşarsa Kusurlu."),
+    "mask_policy": ("Hızlı akış · maske", "Kategoriye göre önerilen ilk görünüm. Elle görünüm değişikliği kararı etkilemez."),
     "known_decision": ("Referans etiket", "Hazır örneğin bilinen etiketi."),
     "anomaly_score": ("Anomali skoru", "Modelin kendi ölçeğindeki şüphe skoru."),
     "threshold": ("Görüntü eşiği", "Normal doğrulama ile belirlenen karar sınırı."),
@@ -109,24 +110,34 @@ class LocalModels:
             if self.reference_verified and self.available["patchcore"].get(BASELINE) == set(self.labels)
             and all(self.metadata[BASELINE, "patchcore", category].get("split_sha256")
                     == reference["split_sha256"] for category in self.labels) else {})
+        policy = read_json(ROOT / "configs/fast_routes.json")
+        self.routes = policy.get("routes", {})
+        self.available["fast"] = {}
+        if (self.available["compare"] and isinstance(self.routes, dict)
+                and set(self.routes) == set(self.labels)
+                and policy.get("split") == reference["split_sha256"]
+                and self.focus_config and policy.get("focus_hash") == digest(ROOT / "configs/mask_focus.json")
+                and all(isinstance(r, dict) and r.get("kind") in ("efficientad", "patchcore")
+                        and r.get("mask") in ("standard", "focus") for r in self.routes.values())):
+            self.available["fast"] = {REFERENCE: set(self.labels)}
         self.splits = {digest(p): read_json(p).get("rows", []) for p in (ROOT / "data/splits").glob("*.json")}
 
     def classifier(self, mode, run):
-        if mode in {"efficientad", "compare"} and run == REFERENCE and self.reference_verified:
+        if mode in {"efficientad", "compare", "fast"} and run == REFERENCE and self.reference_verified:
             return BASELINE
         return run if (self.root / run / "classifier-classifier/model.pt").is_file() else None
 
     def sample(self, mode, run, category):
         categories = self.available[mode][run]
         category = category or sorted(categories)[0]
-        kind = "efficientad" if mode == "compare" else mode
+        kind = "efficientad" if mode in {"compare", "fast"} else mode
         split = self.metadata.get((run, kind, category), {}).get("split_sha256")
         return next((DATA / row["path"] for row in self.splits.get(split, [])
                      if row["category"] == category and row["part"] == "val"
                      and (DATA / row["path"]).is_file()), None)
 
     def illumination(self, mode, run, category):
-        kind = "efficientad" if mode == "compare" else mode
+        kind = "efficientad" if mode in {"compare", "fast"} else mode
         split = self.metadata.get((run, kind, category), {}).get("split_sha256")
         calibration = read_json(self.root / BASELINE / "lighting-calibration.json")
         if (split and calibration.get("schema") == 1 and calibration.get("run_id") == BASELINE
@@ -183,6 +194,14 @@ class LocalModels:
         if gain != 1.0:
             tensor = RESIZE(input_image)[None].to(device)
         routes = [(run, mode)] if mode != "compare" else [(run, "efficientad"), (BASELINE, "patchcore")]
+        policy = ""
+        if mode == "fast":
+            if category not in self.available["fast"].get(run, set()):
+                raise ValueError("Hızlı akış yapılandırması uyumsuz.")
+            rule = self.routes[category]
+            kind = rule["kind"]
+            routes = [(REFERENCE if kind == "efficientad" else BASELINE, kind)]
+            policy = "Odaklı" if rule["mask"] == "focus" else "Standart"
         preview = input_image.copy()
         preview.thumbnail((400, 290))
         inspection = uuid4().hex
@@ -200,6 +219,9 @@ class LocalModels:
                           lighting_mode=light_mode, run_id=model_run, classifier_run_id=classifier_run,
                           inspection_id=inspection, scope=scope_status, **analysis)
             fraction = self.focus_fraction(model_run, kind, category, info.get("split_sha256"))
+            result["mask_policy"] = policy
+            if policy and fraction is None:
+                raise ValueError("Hızlı akış için model doğrulanamadı.")
             def render(limit):
                 mask = Image.fromarray(np.uint8(values > limit) * 255)
                 return overlay(preview, values, limit), mask.resize(preview.size, Image.Resampling.NEAREST)
@@ -219,6 +241,7 @@ class Desktop:
     def __init__(self, window, models):
         self.window, self.models = window, models
         self.lens_level = tk.StringVar(window, value="2×")
+        self.fast_view = tk.StringVar(window)
         self.mask_view = tk.StringVar(window, value="Birlikte")
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.window.protocol("WM_DELETE_WINDOW", self.close)
@@ -249,10 +272,10 @@ class Desktop:
         ttk.Label(settings, text="Anomali modeli", style="SideHeading.TLabel").pack(anchor="w")
         for key, label in MODELS.items():
             button = ttk.Radiobutton(settings, text=label, value=key, variable=self.mode, command=self.update_controls)
-            button.pack(fill="x", pady=2)
+            button.pack(fill="x", pady=0 if screen_height < 900 else 2)
             if not models.available[key]:
                 button.state(["disabled"])
-        ttk.Label(settings, text="Eğitim çalışması", style="SideHeading.TLabel").pack(anchor="w", pady=(16, 3))
+        ttk.Label(settings, text="Eğitim çalışması", style="SideHeading.TLabel").pack(anchor="w", pady=(8, 3))
         self.runs_panel = ttk.Frame(settings, style="Side.TFrame")
         self.runs_panel.pack(fill="x")
         self.routing = ttk.Label(settings, style="SideMuted.TLabel", wraplength=215)
@@ -389,6 +412,9 @@ class Desktop:
         preferred = BASELINE if mode == "patchcore" else REFERENCE
         selected = self.run_by_mode.get(mode, preferred)
         self.run.set(selected if selected in compatible else next(iter(compatible)))
+        if mode == "fast":
+            self.on_run()
+            return
         runs = sorted(set().union(*(set(group) for group in self.models.available.values())), reverse=True)
         for run in runs:
             button = ttk.Radiobutton(self.runs_panel, text=run, value=run, variable=self.run, command=self.on_run)
@@ -402,6 +428,8 @@ class Desktop:
         self.run_by_mode[mode] = run
         auto = self.models.classifier(mode, run)
         route = "EfficientAD 70k ve full-01 PatchCore\n" if mode == "compare" else ""
+        if mode == "fast":
+            route = "Kategoriye göre tek model ve maske\n"
         self.routing.configure(text=route + (f"Otomatik kategori · {auto}" if auto else "Elle kategori seç"))
         self.update_options()
 
@@ -514,7 +542,7 @@ class Desktop:
     def format_value(value):
         return f"{value:.5g}" if isinstance(value, float) else value if value is not None else ""
 
-    def show_result(self):
+    def show_result(self, keep_view=False):
         for child in self.preview.winfo_children():
             child.destroy()
         self.photos.clear()
@@ -551,7 +579,14 @@ class Desktop:
             ttk.Label(analysis, text="Kategori belirsiz · Ürünü elle doğrulayın. Kusur da bu uyarıyı tetikleyebilir.",
                       style="Card.TLabel", foreground="#FFCB83", wraplength=520).pack(anchor="w")
         can_focus = all(entry[3] is not None for entry in results)
-        view = self.mask_view.get() if can_focus else "Standart"
+        selection = self.mask_view
+        if first.get("mask_policy"):
+            selection = self.fast_view
+            if not keep_view:
+                selection.set(first["mask_policy"])
+            message = f"Hızlı otomatik · {first['category']} → {first['model']} · Önerilen maske {first['mask_policy']}"
+            ttk.Label(analysis, text=message, style="CardTitle.TLabel", wraplength=520).pack(anchor="w")
+        view = selection.get() if can_focus else "Standart"
         combined = agreement_image(results[0][2], results[1][2]) if len(results) == 2 else None
         if combined is not None:
             ratios = [row["anomaly_score"] / row["threshold"] for row, *_ in results]
@@ -563,10 +598,10 @@ class Desktop:
             switch = ttk.Frame(analysis, style="Card.TFrame")
             switch.pack(fill="x", pady=(4, 0))
             ttk.Label(switch, text="Maske", style="Card.TLabel").pack(side="left", padx=(0, 6))
-            picker = ttk.Combobox(switch, textvariable=self.mask_view, state="readonly", width=11,
+            picker = ttk.Combobox(switch, textvariable=selection, state="readonly", width=11,
                                   values=("Birlikte", "Standart", "Odaklı"))
             picker.pack(side="left")
-            picker.bind("<<ComboboxSelected>>", lambda _: self.show_result())
+            picker.bind("<<ComboboxSelected>>", lambda _: self.show_result(keep_view=True))
             hint = {"Birlikte": "Beyaz odaklı alan, gri ise standart maskenin kalanıdır.",
                     "Standart": "Beyaz alan piksel eşiğini aşan tüm bölgelerdir.",
                     "Odaklı": "Dar görünüm bazı kusur alanlarını dışarıda bırakabilir."}[view]

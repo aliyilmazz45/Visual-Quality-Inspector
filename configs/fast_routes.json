@@ -1,0 +1,67 @@
+{
+  "split": "09cb9e75e2f045895a3cd0bccfa11e09031c12b1a17144bb918063697769798d",
+  "seed": 417,
+  "focus_hash": "2f83518a9791915035f6716000895e77b47eb8bcbe7b3ad87a394c6dfbd1957a",
+  "routes": {
+    "bottle": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "cable": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "capsule": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "hazelnut": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "metal_nut": {
+      "kind": "efficientad",
+      "mask": "focus"
+    },
+    "pill": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "screw": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "toothbrush": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "transistor": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "zipper": {
+      "kind": "patchcore",
+      "mask": "standard"
+    },
+    "carpet": {
+      "kind": "efficientad",
+      "mask": "focus"
+    },
+    "grid": {
+      "kind": "efficientad",
+      "mask": "focus"
+    },
+    "leather": {
+      "kind": "efficientad",
+      "mask": "focus"
+    },
+    "tile": {
+      "kind": "efficientad",
+      "mask": "standard"
+    },
+    "wood": {
+      "kind": "patchcore",
+      "mask": "standard"
+    }
+  }
+}
