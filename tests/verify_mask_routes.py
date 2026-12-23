@@ -7,7 +7,7 @@ import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from run_desktop import Desktop, LocalModels, tk, torch, REFERENCE, HISTORY, MASK_NAMES
+from run_desktop import Desktop, LocalModels, tk, torch, REFERENCE, HISTORY, rule_label
 from mask_runtime import settings
 
 
@@ -39,7 +39,7 @@ def main():
             assert entry[2].region is not None
             for original,result in zip(baseline[2],entry[2]):
                 assert result[0]["category"]==models.labels[cat]
-                assert result[0]["category_mask"]==MASK_NAMES[key]
+                assert result[0]["category_mask"]==rule_label(key)
                 assert result[0].keys()==HISTORY.keys()
                 for field in ("decision","ensemble_or","review","threshold"):
                     assert original[0][field]==result[0][field]
@@ -50,6 +50,9 @@ def main():
             app.show_result()
             root.update()
             assert app.region_view.get()=="Kategori"
+            old = models.inspect(*args,routed="first")
+            assert old[2][0][0]["category_mask"]=="İlk · "+rule_label(policy["first_routes"][cat])
+            assert old[2][0][0]["ensemble_or"]==entry[2][0][0]["ensemble_or"]
             print(cat,key,times[-1],flush=True)
     finally:
         app.close()

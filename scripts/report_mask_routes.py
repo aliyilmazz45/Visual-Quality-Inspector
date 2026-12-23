@@ -1,13 +1,12 @@
 """Replay the frozen TRAIN/val choices on existing, paired mask archives."""
 from statistics import mean
 from report_routes import ROOT,R,read,pct,table
-from mask_runtime import settings,NAMES
+from mask_runtime import NAMES
 
 
 def main():
     out=R/"mask-routes-01"
-    policy,cfg,pc,meta=settings()
-    assert policy==read(out/"policy.json")
+    policy=read(out/"policy.json")
     routes=policy["routes"]
     dev=read(out/"development.json")["categories"]
     names={r["id"]:r["name_tr"] for r in read(ROOT/"configs/categories.json")["categories"]}
@@ -48,7 +47,7 @@ def main():
     p{max-width:95ch;line-height:1.6}table{border-collapse:collapse;background:white;width:100%;font-size:14px}
     td,th{padding:10px;text-align:right}td:first-child,th:first-child,td:nth-child(2){text-align:left}
     th{background:#163854;color:white}tr:nth-child(odd){background:#e0f3f0}</style>
-    <h1>Kategoriye özel maske · 15 ürün ve doku</h1>
+    <h1>İlk kategori maskesi · Arşiv · 15 ürün ve doku</h1>
     <p>VEYA görüntü kararını verir. Bu deney yalnızca beyaz bölgenin nasıl çizildiğini değiştirir.
     DINOv2 gereken kategorilerde ek süre ve yerel ağırlık gerekir.</p>
     <p>TRAIN doğrulamasında 182 kaynakla seçim, 178 ayrı kaynakla kontrol yapıldı. Her görüntüden çizik,

@@ -130,37 +130,66 @@ def local_net(device):
     return encoder(device=device)
 
 
-def category_mask(cat,raw,fractions,image,device,split):
+def rule_parts(rule):
+    op="&" if "&" in rule else "|"
+    keys=rule.split(op)
+    if not all(k in NAMES for k in keys) or len(set(keys))!=len(keys):
+        raise ValueError("Maske kuralı geçersiz")
+    return op,keys
+
+
+def rule_label(rule):
+    op,keys=rule_parts(rule)
+    return (" ∩ " if op=="&" else " ∪ ").join(NAMES[k] for k in keys)
+
+
+def combine(rule,masks):
+    op,keys=rule_parts(rule)
+    reduce=np.logical_and.reduce if op=="&" else np.logical_or.reduce
+    return reduce([masks[k] for k in keys])
+
+
+def category_mask(cat,raw,fractions,image,device,split,first=False):
     policy,cfg,pc,meta=settings()
-    key=policy["routes"][cat]
-    if split!=policy["split"] or key not in NAMES or not all(fractions):
+    key=policy["first_routes" if first else "routes"][cat]
+    _,keys=rule_parts(key)
+    if split!=policy["split"] or not all(fractions):
         raise ValueError("Kategori maskesi için model veya veri ayrımı uyumsuz")
     a,b=[v>1 for v in raw]
     fa,fb=[v>focus_threshold(v,1,f) for v,f in zip(raw,fractions)]
     options=dict(focus_e=fa,focus_p=fb,standard_e=a,standard_p=b,
                  common=a&b,core=(a&b)|fa|fb,union=a|b)
-    if key in options:
-        return key,options[key]
-    if key in ("dino","trio","pca"):
+    pending=set(keys)-options.keys()
+    if not pending:
+        return key,combine(key,options)
+    third=np.zeros((1,256,256),np.float32)
+    for pca in (False,True):
+        if not (("pca" in pending) if pca else pending.intersection(("trio","dino"))):
+            continue
         from PIL import Image
         ims=[image.resize((256,256),Image.Resampling.BILINEAR)]
-        path=OUT/(f"pca-{cat}.pt" if key=="pca" else f"{cat}.pt")
-        expected=pc["cats"][cat]["sha"] if key=="pca" else meta["banks"][cat]["sha"]
+        path=OUT/(f"pca-{cat}.pt" if pca else f"{cat}.pt")
+        expected=pc["cats"][cat]["sha"] if pca else meta["banks"][cat]["sha"]
         if digest(path)!=expected:
             raise ValueError("Referans belleği uyumsuz")
         model=torch.load(path,map_location=device,weights_only=True)
         net=local_net(device)
-        if key=="pca":
+        if pca:
             x=extract(net,ims,model).numpy()
-            return key,(x>limits(x,pc["cats"][cat]["q"])[pc["index"]])[0]
+            options["pca"]=(x>limits(x,pc["cats"][cat]["q"])[pc["index"]])[0]
+            continue
         third=retrieve(net,ims,model).numpy()
-    else:
-        third=np.zeros((1,256,256),np.float32)
+    if pending=={"pca"}:
+        return key,combine(key,options)
     path=OUT/f"{cat}-ref.npz"
     if digest(path)!=cfg["limits"][cat]["ref"]:
         raise ValueError("Konum referansı uyumsuz")
     with np.load(path) as f:
         ref=[f[k] for k in f.files]
     maps=[raw[0][None],raw[1][None],third]
-    x=next(x for name,x in fields(maps,ref) if name==key)
-    return key,(x>limits(x,cfg["limits"][cat][key])[cfg["settings"][key]["index"]])[0]
+    for name,x in fields(maps,ref):
+        if name in pending:
+            options[name]=(x>limits(x,cfg["limits"][cat][name])[cfg["settings"][name]["index"]])[0]
+            if set(keys)<=options.keys():
+                break
+    return key,combine(key,options)

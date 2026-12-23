@@ -23,7 +23,7 @@ from mask_focus import focus_threshold
 from mask_agreement import agreement_image
 from region_layers import layers, PALETTE
 from vote import or_verdict
-from mask_runtime import ROUTE_FILE, NAMES as MASK_NAMES, category_mask
+from mask_runtime import ROUTE_FILE, rule_label, category_mask
 from input_quality import warnings_for
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
 
@@ -247,9 +247,9 @@ class LocalModels:
             verdict, review = or_verdict(*(row["decision"] == "Kusurlu" for row, *_ in results))
             if routed:
                 try:
-                    key, binary = category_mask(category, raw, fractions, input_image, device, self.focus_config["split"])
+                    key, binary = category_mask(category, raw, fractions, input_image, device, self.focus_config["split"], first=routed == "first")
                     results.region = Image.fromarray(binary.astype(np.uint8)*255).resize(preview.size, Image.Resampling.NEAREST)
-                    mask_name = MASK_NAMES[key]
+                    mask_name = ("İlk · " if routed == "first" else "") + rule_label(key)
                 except (OSError, KeyError, ValueError, RuntimeError, ImportError):
                     mask_name = "Maske yüklenemedi · Yerel dosyaları kontrol edin"
         for row, *_ in results:
@@ -269,6 +269,7 @@ class Desktop:
         self.lens_level = tk.StringVar(window, value="2×")
         self.region_view = tk.StringVar(window, value="Renkli")
         self.route_mask = tk.BooleanVar(window, value=False)
+        self.mask_rule = tk.StringVar(window, value="Sıkı seçim")
         self.fast_view = tk.StringVar(window)
         self.mask_view = tk.StringVar(window, value="Birlikte")
         self.worker = ThreadPoolExecutor(max_workers=1)
@@ -446,7 +447,11 @@ class Desktop:
         if mode == "compare":
             toggle = ttk.Checkbutton(self.runs_panel, variable=self.route_mask, text="Kategoriye özel maske")
             toggle.pack(anchor="w", pady=3)
+            choice = ttk.Combobox(self.runs_panel, textvariable=self.mask_rule, width=21,
+                                  values=("Sıkı seçim", "İlk kategori seçimi"), state="readonly")
+            choice.pack(anchor="w")
             if not ROUTE_FILE.exists():
+                choice.state(["disabled"])
                 toggle.state(["disabled"])
             self.on_run()
             return
@@ -531,6 +536,8 @@ class Desktop:
         lighting = (self.light.get(), GAINS[self.gain.get()])
         device = self.device.get()
         routed = mode == "compare" and self.route_mask.get()
+        if routed and self.mask_rule.get() == "İlk kategori seçimi":
+            routed = "first"
         self.busy = True
         self.status.configure(text=f"{len(paths)} görüntü işleniyor…")
         self.update_options()
