@@ -432,7 +432,7 @@ class ResearchDesktop:
             "Sütun açıklamaları", "\n\n".join(f"{title} — {help_text}" for title, help_text in self.columns.values()),
             parent=self.window)).pack(side="left", padx=8)
         if "ead_decision" in self.columns:
-            ttk.Label(tools, text="Tek bir kusur uyarısı yeterli. Modeller ayrışırsa görüntüyü kontrol edin.",
+            ttk.Label(tools, text="Her skor kendi modelinin eşiğiyle karşılaştırılır. Birinin eşiği aşması yeterlidir.",
                       style="Muted.TLabel", wraplength=540).pack(side="left", padx=10)
         self.tree = ttk.Treeview(parent, columns=list(self.columns), show="headings")
         self.tree.tag_configure("alternate", background=CARD)
@@ -441,8 +441,11 @@ class ResearchDesktop:
             self.tree.heading(key, text=title)
             width = 400 if key == "lighting_reason" else 150 if key in {"filename", "run_id", "inspection_id", "brightness_reference"} else 125
             if "ead_decision" in self.columns:
-                width = {"filename": 220, "category": 165, "category_mask": 225,
-                         "quality": 220, "scope": 160}.get(key, 135)
+                width = {"filename": 195, "category": 140, "category_mask": 225,
+                         "quality": 220, "ead_decision": 105, "pc_decision": 105,
+                         "ensemble_or": 110}.get(key, 135)
+                if key.endswith(("_threshold", "_anomaly_score")):
+                    width = 145
             self.tree.column(key, width=width, stretch=False)
         for orientation, axis, row, column in [("horizontal", "x", 2, 0), ("vertical", "y", 1, 1)]:
             scroll = ttk.Scrollbar(parent, orient=orientation, command=getattr(self.tree, axis + "view"))
@@ -835,15 +838,18 @@ class Desktop(ResearchDesktop):
         "category": ("Kategori", "Otomatik tanınan ürün veya doku."),
         "ensemble_or": ("Nihai sonuç", "En az bir model kusur bulursa Kusurlu, ikisi de normal derse Normal."),
         "ead_decision": ("EfficientAD", "EfficientAD skorunun kendi eşiğine göre verdiği karar."),
+        "ead_anomaly_score": ("EfficientAD skoru", "EfficientAD anomali skoru. Olasılık değildir."),
+        "ead_threshold": ("EfficientAD eşiği", "EfficientAD skoru bu değeri aşarsa kusur bildirir."),
         "pc_decision": ("PatchCore", "PatchCore skorunun kendi eşiğine göre verdiği karar."),
+        "pc_anomaly_score": ("PatchCore skoru", "PatchCore anomali skoru. EfficientAD ile ölçeği farklıdır."),
+        "pc_threshold": ("PatchCore eşiği", "PatchCore skoru bu değeri aşarsa kusur bildirir."),
         "review": ("Gözden geçir", "Evet, modeller farklı karar verdiği için görüntüyü kontrol etmeniz önerilir."),
         "category_mask": ("Maske yöntemi", "Kusurun konumunu gösterir. Nihai sonucu değiştirmez."),
-        "scope": ("Kategori kontrolü", "Görüntünün tanınan kategoriye uygunluğu hakkında uyarı."),
         "quality": ("Görüntü uyarısı", "Görüntü kalitesine ilişkin uyarılar."),
     }
-    csv_columns = (*columns, "inspection_id", "category_score_uncalibrated", "classifier_run_id",
+    csv_columns = (*columns, "scope", "inspection_id", "category_score_uncalibrated", "classifier_run_id",
                    *(f"{prefix}_{key}" for prefix in ("ead", "pc")
-                     for key in ("anomaly_score", "threshold", "inference_ms", "run_id")))
+                     for key in ("inference_ms", "run_id")))
 
     def history_rows(self, results):
         models = {r["model"]: r for r, *_ in results}
@@ -908,8 +914,6 @@ class Desktop(ResearchDesktop):
         alerts = []
         if first["review"] == "Evet":
             alerts.append("Modeller farklı karar verdi. İşaretli bölgeyi kontrol edin.")
-        if first["scope"] == "Kontrol önerilir":
-            alerts.append("Kategori belirsiz. Ürünün desteklenen kategorilerden biri olduğunu doğrulayın.")
         if first["quality"]:
             alerts.append(first["quality"])
         if rows.region is None:

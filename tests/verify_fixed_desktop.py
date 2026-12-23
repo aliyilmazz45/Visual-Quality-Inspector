@@ -53,13 +53,21 @@ def main():
                     assert rows.region is not None and len(rows)==2
                     assert [r[0]["model"] for r in rows]==["EfficientAD","PatchCore"]
                     assert all(r[0].keys()==HISTORY.keys() and r[0]["category_mask"].startswith("İlk · ")
-                               and r[0]["lighting_mode"]=="Kapalı" and r[0]["classifier_run_id"]=="full-01"
+                               and r[0]["lighting_mode"]=="Kapalı" and r[0]["exposure_gain"]==1.0
+                               and r[0]["classifier_run_id"]=="full-01"
                                for r in rows)
                     if i==0:
                         assert rows[0][0]["ensemble_or"]=="Kusurlu"
                 print("PASS",device,[r[3][0][0]["category_mask"] for r in app.results],flush=True)
         assert len(app.history)==len(app.tree.get_children())==2*len(app.devices)
-        assert not {"mask_policy","known_decision","decision"} & set(app.tree["columns"])
+        assert not {"mask_policy","known_decision","decision","scope","exposure_gain"} & set(app.tree["columns"])
+        assert len(app.csv_columns)==len(set(app.csv_columns))
+        for item,row in zip(app.tree.get_children(),app.history):
+            for prefix in ("ead","pc"):
+                for field in ("anomaly_score","threshold"):
+                    key=prefix+"_"+field
+                    assert app.tree.set(item,key)==app.format_value(row[key])
+                assert (row[prefix+"_anomaly_score"]>row[prefix+"_threshold"])==(row[prefix+"_decision"]=="Kusurlu")
         for row in app.history:
             assert all(row[k] not in (None,"") for k in app.columns)
             assert row["review"]==("Evet" if row["ead_decision"]!=row["pc_decision"] else "Hayır")
