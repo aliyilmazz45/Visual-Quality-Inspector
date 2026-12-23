@@ -101,3 +101,28 @@ scripts/report_or.py 1725 eşleşen otomatik tahmini yeniden hesaplar. Aydınlat
 ## 2026-12-23 · Katmanlı görünüm
 
 scripts/evaluate_agreement.py --layered ile sabit modeller, bilinen kategori, 256 px ve 1725 görüntüde ikincil ölçüm. 1258 kusurluda makro Dice / IoU / piksel recall / kesinlik yüzdeleri kırmızı için 47,49 / 34,65 / 84,07 / 40,60, kırmızı + turuncu için 47,32 / 34,51 / 88,96 / 38,33, tüm renkler için 32,15 / 22,02 / 96,44 / 22,65. Normal görüntüde makro alan sırasıyla %0,90, %2,63, %7,48. Tüm görüntülerde piksel sayıları toplandığında tekil kırmızı, turuncu, sarı isabeti %44,81, %10,55 ve %4,38. Renkler güven skoru değildir.
+
+## 2026-12-23 · Kusur konumu araştırması
+
+Önceki katmanlı maske ve odaklı EfficientAD referans olarak korundu. Yerel sıralama, mevcut deney arşivi ve results/nine haritaları hazırken scripts/localize_dino.py, scripts/localize_study.py validate, scripts/localize_study.py evaluate, scripts/localize_pca.py, scripts/localize_alarm.py, scripts/localize_report.py, tests/verify_localize.py. Mevcut deneyin üzerine yazmayın. Temel ortam timm 1.0.22, CUDA, DINOv2-S/14, 336 px, kategori başına seed 417 + sıra ile seçilmiş 8 normal görüntü. İlk uyumsuz 518 px sabit boyut denemesi sonrası dinamik pozisyon kodlaması kullanıldı.
+
+366 TRAIN normal kaynağından %99,5 piksel tabanı. 182 yapay geliştirme ve 178 kontrol görüntüsü, her biri normal eşiyle birlikte. Eski deneylerle ortak kaynaklar var. Katsayılar 0, 0,20, 0,35, 0,50 ve 0,65. Altı yöntemin seçimi 0,55 Dice + 0,20 IoU + 0,25 piksel duyarlılığı eksi normal alan oranı. Önceden kaydedilen seçim üçlü geometrik birleşim. Bağımsız ek deneyde 6–8. blokların ortalaması ve %99 varyanslı PCA kullanıldı. Ağırlık optimizasyonu yok. Yedi yöntemde aynı 256 px maskeler, bilinen kategori, 1258 kusurluda görüntü sonra kategori ortalaması, 467 normalde alan ölçümü. Daha önce görülen resmî testin ikincil karşılaştırması. Görüntü sınıflandırma başarısı ölçülmedi.
+
+| Yöntem | Dice % | IoU % | Piksel duyarlılığı % | Piksel kesinliği % | Normal alan % |
+|---|---:|---:|---:|---:|---:|
+| EfficientAD uyarlamalı |49,19|35,48|55,61|62,90|1,23|
+| PatchCore uyarlamalı |50,56|36,47|64,30|55,88|0,71|
+| Geometrik ikili |45,30|31,74|42,20|73,07|0,50|
+| Konuma göre ikili |51,11|36,88|56,90|64,43|0,95|
+| DINOv2-S komşuluk |47,70|34,47|59,29|57,31|0,27|
+| Geometrik üçlü |51,06|36,84|50,12|72,09|0,53|
+| DINOv2-S PCA |46,01|32,73|51,14|60,71|0,35|
+
+Eski odaklı EfficientAD %51,17 Dice ve %37,36 IoU. Üçlü yöntemin kontrol Dice sonucu %65,18, gerçek kusurlarda %51,06. Ek alarm deneyi, normal TRAIN kalibrasyonunda maksimum skor oranının %95 yüzdeliğini tek oy durumunda ek koşul olarak kullandı. VEYA için kaçan 24, yanlış alarm 106 iken ek koşulla 36 ve 96. Uygulama ayarları korundu.
+
+### Araştırma kaynakları ve karşılaştırma sınırları
+
+- [PaDiM](https://arxiv.org/abs/2011.08785) konum başına özellik dağılımı modeller. Yerel denememiz mevcut skor haritalarının konuma bağlı ortalama ve yayılımını kullandı.
+- [PatchCore](https://arxiv.org/abs/2106.08265) normal yama belleğine dayanır. [EfficientAD](https://arxiv.org/abs/2303.14535) öğrenci, öğretmen ve autoencoder kullanır. [DeSTSeg](https://openaccess.thecvf.com/content/CVPR2023/papers/Zhang_DeSTSeg_Segmentation_Guided_Denoising_Student-Teacher_for_Anomaly_Detection_CVPR_2023_paper.pdf) sentetik kusurlarla piksel düzeyinde birleştirmeyi öğrenir. Yerel mini U-Net önceki deneyde gerçek kusurlara zayıf aktarıldığından bu turda tekrar eğitilmedi.
+- [AnomalyDINO](https://arxiv.org/abs/2405.14529) ve [SubspaceAD](https://openaccess.thecvf.com/content/CVPR2026/papers/Lendering_SubspaceAD_Training-Free_Few-Shot_Anomaly_Detection_via_Subspace_Modeling_CVPR_2026_paper.pdf) iki küçük uyarlamaya ilham verdi. SubspaceAD çalışmasındaki büyük DINOv2-G yerine S kullandık. Özgün yayınların tam tekrarı yapılmadı.
+- [Dinomaly CVPR 2025](https://openaccess.thecvf.com/content/CVPR2025/papers/Guo_Dinomaly_The_Less_Is_More_Philosophy_in_Multi-Class_Unsupervised_Anomaly_Detection_CVPR_2025_paper.pdf) MVTec AD tablosunda piksel AUROC %98,4, AP %69,3 ve F1-max %69,2 raporlar. [ANoCo CVPR 2026](https://openaccess.thecvf.com/content/CVPR2026/papers/Seo_Anomaly_as_Non-Conformity_via_Training-Free_Graph_Laplacian_Energy_Minimization_CVPR_2026_paper.pdf) tek referansla piksel F1-max %64,9 raporlar. F1-max eşik tarar. Projedeki sabit kurallı görüntü başına Dice ile doğrudan sıralanamaz. Bu iki model yerelde çalıştırılmadı.

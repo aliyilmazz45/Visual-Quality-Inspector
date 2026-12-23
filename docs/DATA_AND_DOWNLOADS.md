@@ -58,3 +58,7 @@ Fashion-MNIST, Zalando Research, MIT. Kaynak https://github.com/zalandoresearch/
 
 ### Wide ResNet 50-2
 Torchvision ImageNet1K V1, https://download.pytorch.org/models/wide_resnet50_2-95faca4d.pth . SHA256 95faca4d11227dddf8633dbb5ff6c8a9003c1aa5b8945c73834b8007b10950b8. Yerel Torch önbelleğindeki ağırlık kullanıldı. Torchvision kod lisansı BSD-3-Clause, https://github.com/pytorch/vision/blob/main/LICENSE . Model ve eğitim verisinin kullanım koşulları ayrıca geçerlidir. Ağırlıklar Git ile dağıtılmaz.
+
+## 2026-12-23 · Kusur konumu araştırması
+
+[DINOv2-S/14 timm model kartı](https://huggingface.co/timm/vit_small_patch14_dinov2.lvd142m), Apache-2.0. [Sabit safetensors dosyası](https://huggingface.co/timm/vit_small_patch14_dinov2.lvd142m/resolve/4610ca143709d58a633b6397a74412c2c3842454/model.safetensors), 88.240.510 bayt, SHA256 04d27f3400d059fc0cfd7d17dd1909a75bf3ea8fb3eeb48b97cb99e57ee20081. scripts/localize_dino.py geçici dosyaya indirir, boyut sınırı ve hash doğrulaması yapar. models/dino-small-01 ve results/localize-01 yereldir. manifest.json seçilen 120 normal TRAIN dosyasını içerir. Demo bu ağırlığa bağlı değildir.
