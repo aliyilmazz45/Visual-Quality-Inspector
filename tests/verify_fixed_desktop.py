@@ -62,7 +62,14 @@ def main():
         assert len(app.history)==len(app.tree.get_children())==2*len(app.devices)
         assert not {"mask_policy","known_decision","decision","scope","exposure_gain"} & set(app.tree["columns"])
         assert len(app.csv_columns)==len(set(app.csv_columns))
+        assert app.confidence_text(.9867)=="%98,67"
+        assert app.confidence_text(.99999)==">%99,99"
+        assert app.confidence_text(None)=="Ölçülmedi"
+        assert app.summary["İnceleme"].cget("text").endswith(str(len(app.history)))
+        assert app.summary["Gözden geçir"].cget("text").endswith(str(sum(r["review"]=="Evet" for r in app.history)))
         for item,row in zip(app.tree.get_children(),app.history):
+            key="category_score_uncalibrated"
+            assert app.tree.set(item,key)==app.confidence_text(row[key])
             for prefix in ("ead","pc"):
                 for field in ("anomaly_score","threshold"):
                     key=prefix+"_"+field
@@ -80,6 +87,8 @@ def main():
             with dest.open(encoding="utf-8-sig") as f:
                 exported=list(csv.DictReader(f))
             assert len(exported)==len(app.history)
+            assert all(float(r["category_score_uncalibrated"])==h["category_score_uncalibrated"]
+                       for r,h in zip(exported,app.history))
             assert len({r["inspection_id"] for r in exported})==len(exported)
             assert all(r["ead_anomaly_score"] and r["pc_anomaly_score"] for r in exported)
             assert not {"mask_policy","known_decision"} & exported[0].keys()

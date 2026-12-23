@@ -432,7 +432,7 @@ class ResearchDesktop:
             "Sütun açıklamaları", "\n\n".join(f"{title} — {help_text}" for title, help_text in self.columns.values()),
             parent=self.window)).pack(side="left", padx=8)
         if "ead_decision" in self.columns:
-            ttk.Label(tools, text="Her skor kendi modelinin eşiğiyle karşılaştırılır. Birinin eşiği aşması yeterlidir.",
+            ttk.Label(tools, text="Kategori güveni ürün tanımaya aittir. Kusur kararı için her modelin skoru kendi eşiğiyle karşılaştırılır.",
                       style="Muted.TLabel", wraplength=540).pack(side="left", padx=10)
         self.tree = ttk.Treeview(parent, columns=list(self.columns), show="headings")
         self.tree.tag_configure("alternate", background=CARD)
@@ -441,12 +441,19 @@ class ResearchDesktop:
             self.tree.heading(key, text=title)
             width = 400 if key == "lighting_reason" else 150 if key in {"filename", "run_id", "inspection_id", "brightness_reference"} else 125
             if "ead_decision" in self.columns:
-                width = {"filename": 195, "category": 140, "category_mask": 225,
+                width = {"filename": 195, "category": 165, "category_mask": 225,
                          "quality": 220, "ead_decision": 105, "pc_decision": 105,
-                         "ensemble_or": 110}.get(key, 135)
+                         "ensemble_or": 110, "review": 120, "category_score_uncalibrated": 150}.get(key, 135)
                 if key.endswith(("_threshold", "_anomaly_score")):
                     width = 145
-            self.tree.column(key, width=width, stretch=False)
+            anchor = "w"
+            if "ead_decision" in self.columns:
+                if key.endswith(("_threshold", "_anomaly_score")) or key=="category_score_uncalibrated":
+                    anchor = "e"
+                elif key in ("ensemble_or", "review", "ead_decision", "pc_decision"):
+                    anchor = "center"
+                width = max(width, self.window.tk.call("font", "measure", "TkHeadingFont", title) + 24)
+            self.tree.column(key, width=width, stretch=False, anchor=anchor)
         for orientation, axis, row, column in [("horizontal", "x", 2, 0), ("vertical", "y", 1, 1)]:
             scroll = ttk.Scrollbar(parent, orient=orientation, command=getattr(self.tree, axis + "view"))
             self.tree.configure(**{axis + "scrollcommand": scroll.set})
@@ -595,7 +602,8 @@ class ResearchDesktop:
             for row in self.history_rows(results):
                 self.history.append(row)
                 tags = ("alternate",) if len(self.history) % 2 == 0 else ()
-                self.tree.insert("", "end", values=[self.format_value(row[key]) for key in self.columns], tags=tags)
+                self.tree.insert("", "end", values=[self.history_value(key, row[key]) for key in self.columns], tags=tags)
+        self.update_summary()
         self.result_picker.configure(values=[f"{i}. {entry[0].name}" for i, entry in enumerate(self.results, 1)])
         if self.results:
             self.result_picker.current(0)
@@ -611,6 +619,12 @@ class ResearchDesktop:
     @staticmethod
     def format_value(value):
         return f"{value:.5g}" if isinstance(value, float) else value if value is not None else ""
+
+    def history_value(self, key, value):
+        return self.format_value(value)
+
+    def update_summary(self):
+        pass
 
     def clear_preview(self):
         for child in self.preview.winfo_children():
@@ -836,20 +850,54 @@ class Desktop(ResearchDesktop):
     columns = {
         "filename": ("Görüntü", "Her inceleme bir satırdır. Aynı dosya tekrar incelenebilir."),
         "category": ("Kategori", "Otomatik tanınan ürün veya doku."),
+        "category_score_uncalibrated": ("Kategori güveni", "ResNet18’in seçilen kategoriye verdiği ham skor. Kusur olasılığı veya doğruluk oranı değildir."),
         "ensemble_or": ("Nihai sonuç", "En az bir model kusur bulursa Kusurlu, ikisi de normal derse Normal."),
+        "review": ("Gözden geçir", "Evet, modeller farklı karar verdiği için görüntüyü kontrol etmeniz önerilir."),
         "ead_decision": ("EfficientAD", "EfficientAD skorunun kendi eşiğine göre verdiği karar."),
         "ead_anomaly_score": ("EfficientAD skoru", "EfficientAD anomali skoru. Olasılık değildir."),
         "ead_threshold": ("EfficientAD eşiği", "EfficientAD skoru bu değeri aşarsa kusur bildirir."),
         "pc_decision": ("PatchCore", "PatchCore skorunun kendi eşiğine göre verdiği karar."),
         "pc_anomaly_score": ("PatchCore skoru", "PatchCore anomali skoru. EfficientAD ile ölçeği farklıdır."),
         "pc_threshold": ("PatchCore eşiği", "PatchCore skoru bu değeri aşarsa kusur bildirir."),
-        "review": ("Gözden geçir", "Evet, modeller farklı karar verdiği için görüntüyü kontrol etmeniz önerilir."),
         "category_mask": ("Maske yöntemi", "Kusurun konumunu gösterir. Nihai sonucu değiştirmez."),
         "quality": ("Görüntü uyarısı", "Görüntü kalitesine ilişkin uyarılar."),
     }
-    csv_columns = (*columns, "scope", "inspection_id", "category_score_uncalibrated", "classifier_run_id",
+    csv_columns = (*columns, "scope", "inspection_id", "classifier_run_id",
                    *(f"{prefix}_{key}" for prefix in ("ead", "pc")
                      for key in ("inference_ms", "run_id")))
+
+    @staticmethod
+    def confidence_text(value):
+        if value is None:
+            return "Ölçülmedi"
+        if .9999 < value < 1:
+            return ">%99,99"
+        return f"%{value * 100:.2f}".replace(".", ",")
+
+    def history_value(self, key, value):
+        if key == "category_score_uncalibrated":
+            return self.confidence_text(value)
+        return self.format_value(value)
+
+    def build_history(self, parent):
+        super().build_history(parent)
+        self.summary = {}
+        strip = ttk.Frame(parent, style="Side.TFrame", padding=(12, 8))
+        strip.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        for i,(title,color) in enumerate((("İnceleme",TEXT),("Normal",ACCENT),
+                                          ("Kusurlu","#FFACAA"),("Gözden geçir","#FFCB83"))):
+            strip.columnconfigure(i,weight=1,uniform="summary")
+            label=ttk.Label(strip,style="SideHeading.TLabel",foreground=color)
+            label.grid(row=0,column=i,sticky="w")
+            self.summary[title]=label
+        self.update_summary()
+
+    def update_summary(self):
+        total=len(self.history)
+        defects=sum(row["ensemble_or"]=="Kusurlu" for row in self.history)
+        review=sum(row["review"]=="Evet" for row in self.history)
+        for title,count in zip(self.summary,(total,total-defects,defects,review)):
+            self.summary[title].configure(text=f"{title}  ·  {count}")
 
     def history_rows(self, results):
         models = {r["model"]: r for r, *_ in results}
@@ -911,6 +959,8 @@ class Desktop(ResearchDesktop):
         bar.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 10))
         ttk.Label(bar, text=f"{first['category']}  ·  {verdict}", style="CardTitle.TLabel",
                   foreground=ACCENT if verdict=="Normal" else "#FFACAA").pack(anchor="w")
+        ttk.Label(bar, text="Kategori güveni  " + self.confidence_text(first["category_score_uncalibrated"]),
+                  style="CardMuted.TLabel").pack(anchor="w", pady=(2, 0))
         alerts = []
         if first["review"] == "Evet":
             alerts.append("Modeller farklı karar verdi. İşaretli bölgeyi kontrol edin.")
