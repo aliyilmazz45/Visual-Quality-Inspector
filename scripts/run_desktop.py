@@ -442,7 +442,7 @@ class ResearchDesktop:
             width = 400 if key == "lighting_reason" else 150 if key in {"filename", "run_id", "inspection_id", "brightness_reference"} else 125
             if "ead_decision" in self.columns:
                 width = {"filename": 195, "category": 165, "category_mask": 225,
-                         "quality": 220, "ead_decision": 105, "pc_decision": 105,
+                         "ead_decision": 105, "pc_decision": 105,
                          "ensemble_or": 110, "review": 120, "category_score_uncalibrated": 150}.get(key, 135)
                 if key.endswith(("_threshold", "_anomaly_score")):
                     width = 145
@@ -847,6 +847,15 @@ class ResearchDesktop:
 class Desktop(ResearchDesktop):
     """Public desktop entry point. No editable model, threshold or routing settings."""
 
+    mask_help = {
+        "EfficientAD odaklı": "EfficientAD haritasında en belirgin bölgeleri beyaz gösterir.",
+        "PatchCore odaklı": "PatchCore’un normal örneklerden en farklı bulduğu bölgeleri vurgular.",
+        "Konumsal birleşim": "EfficientAD ve PatchCore bu konumda normalde görülen değişimi hesaba katar. İkisinin de şüpheli bulduğu alanlar öne çıkar.",
+        "Üçlü birleşim": "EfficientAD, PatchCore ve DINOv2 haritalarını birleştirir. Üçünün de güçlü işaret verdiği alanlar öne çıkar.",
+        "EfficientAD uyarlamalı": "Normal örnekleri ve bu görüntüdeki skor dağılımını kullanarak beyaz alanın sınırını belirler.",
+        "DINOv2 komşuluk": "Görüntü parçalarını hafızadaki en benzer normal parçalarla karşılaştırır. Büyük farkları beyaz gösterir.",
+    }
+
     columns = {
         "filename": ("Görüntü", "Her inceleme bir satırdır. Aynı dosya tekrar incelenebilir."),
         "category": ("Kategori", "Otomatik tanınan ürün veya doku."),
@@ -859,8 +868,7 @@ class Desktop(ResearchDesktop):
         "pc_decision": ("PatchCore", "PatchCore skorunun kendi eşiğine göre verdiği karar."),
         "pc_anomaly_score": ("PatchCore skoru", "PatchCore anomali skoru. EfficientAD ile ölçeği farklıdır."),
         "pc_threshold": ("PatchCore eşiği", "PatchCore skoru bu değeri aşarsa kusur bildirir."),
-        "category_mask": ("Maske yöntemi", "Kusurun konumunu gösterir. Nihai sonucu değiştirmez."),
-        "quality": ("Görüntü uyarısı", "Görüntü kalitesine ilişkin uyarılar."),
+        "category_mask": ("Maske yöntemi", "Beyaz bölgeyi çizen yöntem. Kategoriye göre otomatik seçilir ve kararı değiştirmez."),
     }
     csv_columns = (*columns, "scope", "inspection_id", "classifier_run_id",
                    *(f"{prefix}_{key}" for prefix in ("ead", "pc")
@@ -904,7 +912,6 @@ class Desktop(ResearchDesktop):
         first = models["EfficientAD"]
         row = {k: first[k] for k in ("filename", "category", "ensemble_or", "review", "scope",
                                     "inspection_id", "category_score_uncalibrated", "classifier_run_id")}
-        row["quality"] = first["quality"] or "Uyarı yok"
         row["category_mask"] = first["category_mask"].removeprefix("İlk · ") or "Oluşturulamadı"
         for prefix, model in (("ead", first), ("pc", models["PatchCore"])):
             for key in ("decision", "anomaly_score", "threshold", "inference_ms", "run_id"):
@@ -964,8 +971,6 @@ class Desktop(ResearchDesktop):
         alerts = []
         if first["review"] == "Evet":
             alerts.append("Modeller farklı karar verdi. İşaretli bölgeyi kontrol edin.")
-        if first["quality"]:
-            alerts.append(first["quality"])
         if rows.region is None:
             alerts.append("Kategori maskesi oluşturulamadı. Yerel maske dosyalarını kontrol edin.")
         for alert in alerts:
@@ -1024,6 +1029,11 @@ class Desktop(ResearchDesktop):
             ttk.Label(frame,text=f"Skor {row['anomaly_score']:.4f} · Eşik {row['threshold']:.4f}",
                       style="CardMuted.TLabel").pack()
         info = panel(2, 2, "İnceleme bilgisi")
+        method = first["category_mask"].removeprefix("İlk · ")
+        if rows.region is not None and method in self.mask_help:
+            ttk.Label(info, text=method, style="Normal.TLabel").pack(anchor="w", pady=(10, 4))
+            ttk.Label(info, text=self.mask_help[method], style="Card.TLabel",
+                      wraplength=245).pack(anchor="w")
         ttk.Label(info, text="Anomali skoru olasılık değildir. Her model kendi eşiğini kullanır. "
                   "Renkler işaretlenen alanların örtüşmesini gösterir.",
                   style="CardMuted.TLabel",wraplength=245).pack(anchor="w", pady=12)
