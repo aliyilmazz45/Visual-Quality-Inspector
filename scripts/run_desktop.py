@@ -264,6 +264,12 @@ class LocalModels:
 
 
 class ResearchDesktop:
+    columns = HISTORY
+    csv_columns = HISTORY
+
+    def history_rows(self, results):
+        return (entry[0] for entry in results)
+
     def __init__(self, window, models):
         self.window, self.models = window, models
         self.lens_level = tk.StringVar(window, value="2×")
@@ -423,14 +429,20 @@ class ResearchDesktop:
         tools.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         ttk.Button(tools, text="CSV kaydet", style="Primary.TButton", command=self.save_csv).pack(side="left")
         ttk.Button(tools, text="Sütun açıklamaları", command=lambda: messagebox.showinfo(
-            "Sütun açıklamaları", "\n\n".join(f"{title}: {help_text}" for title, help_text in HISTORY.values()),
+            "Sütun açıklamaları", "\n\n".join(f"{title} — {help_text}" for title, help_text in self.columns.values()),
             parent=self.window)).pack(side="left", padx=8)
-        self.tree = ttk.Treeview(parent, columns=list(HISTORY), show="headings")
+        if "ead_decision" in self.columns:
+            ttk.Label(tools, text="Tek bir kusur uyarısı yeterli. Modeller ayrışırsa görüntüyü kontrol edin.",
+                      style="Muted.TLabel", wraplength=540).pack(side="left", padx=10)
+        self.tree = ttk.Treeview(parent, columns=list(self.columns), show="headings")
         self.tree.tag_configure("alternate", background=CARD)
         self.tree.grid(row=1, column=0, sticky="nsew")
-        for key, (title, _) in HISTORY.items():
+        for key, (title, _) in self.columns.items():
             self.tree.heading(key, text=title)
             width = 400 if key == "lighting_reason" else 150 if key in {"filename", "run_id", "inspection_id", "brightness_reference"} else 125
+            if "ead_decision" in self.columns:
+                width = {"filename": 220, "category": 165, "category_mask": 225,
+                         "quality": 220, "scope": 160}.get(key, 135)
             self.tree.column(key, width=width, stretch=False)
         for orientation, axis, row, column in [("horizontal", "x", 2, 0), ("vertical", "y", 1, 1)]:
             scroll = ttk.Scrollbar(parent, orient=orientation, command=getattr(self.tree, axis + "view"))
@@ -577,10 +589,10 @@ class ResearchDesktop:
         except Exception as exc:
             self.results, errors = [], [str(exc)]
         for _, _, _, results, _ in self.results:
-            for row, _, _, _ in results:
+            for row in self.history_rows(results):
                 self.history.append(row)
                 tags = ("alternate",) if len(self.history) % 2 == 0 else ()
-                self.tree.insert("", "end", values=[self.format_value(row[key]) for key in HISTORY], tags=tags)
+                self.tree.insert("", "end", values=[self.format_value(row[key]) for key in self.columns], tags=tags)
         self.result_picker.configure(values=[f"{i}. {entry[0].name}" for i, entry in enumerate(self.results, 1)])
         if self.results:
             self.result_picker.current(0)
@@ -800,7 +812,7 @@ class ResearchDesktop:
         if destination:
             try:
                 with Path(destination).open("w", encoding="utf-8-sig", newline="") as file:
-                    writer = csv.DictWriter(file, fieldnames=HISTORY)
+                    writer = csv.DictWriter(file, fieldnames=self.csv_columns)
                     writer.writeheader()
                     for row in self.history:
                         filename = row["filename"]
@@ -817,6 +829,33 @@ class ResearchDesktop:
 
 class Desktop(ResearchDesktop):
     """Public desktop entry point. No editable model, threshold or routing settings."""
+
+    columns = {
+        "filename": ("Görüntü", "Her inceleme bir satırdır. Aynı dosya tekrar incelenebilir."),
+        "category": ("Kategori", "Otomatik tanınan ürün veya doku."),
+        "ensemble_or": ("Nihai sonuç", "En az bir model kusur bulursa Kusurlu, ikisi de normal derse Normal."),
+        "ead_decision": ("EfficientAD", "EfficientAD skorunun kendi eşiğine göre verdiği karar."),
+        "pc_decision": ("PatchCore", "PatchCore skorunun kendi eşiğine göre verdiği karar."),
+        "review": ("Gözden geçir", "Evet, modeller farklı karar verdiği için görüntüyü kontrol etmeniz önerilir."),
+        "category_mask": ("Maske yöntemi", "Kusurun konumunu gösterir. Nihai sonucu değiştirmez."),
+        "scope": ("Kategori kontrolü", "Görüntünün tanınan kategoriye uygunluğu hakkında uyarı."),
+        "quality": ("Görüntü uyarısı", "Görüntü kalitesine ilişkin uyarılar."),
+    }
+    csv_columns = (*columns, "inspection_id", "category_score_uncalibrated", "classifier_run_id",
+                   *(f"{prefix}_{key}" for prefix in ("ead", "pc")
+                     for key in ("anomaly_score", "threshold", "inference_ms", "run_id")))
+
+    def history_rows(self, results):
+        models = {r["model"]: r for r, *_ in results}
+        first = models["EfficientAD"]
+        row = {k: first[k] for k in ("filename", "category", "ensemble_or", "review", "scope",
+                                    "inspection_id", "category_score_uncalibrated", "classifier_run_id")}
+        row["quality"] = first["quality"] or "Uyarı yok"
+        row["category_mask"] = first["category_mask"].removeprefix("İlk · ") or "Oluşturulamadı"
+        for prefix, model in (("ead", first), ("pc", models["PatchCore"])):
+            for key in ("decision", "anomaly_score", "threshold", "inference_ms", "run_id"):
+                row[f"{prefix}_{key}"] = model[key]
+        return [row]
 
     def init_options(self, window, models):
         self.devices = ("cpu", "cuda") if torch.cuda.is_available() else ("cpu",)

@@ -58,7 +58,13 @@ def main():
                     if i==0:
                         assert rows[0][0]["ensemble_or"]=="Kusurlu"
                 print("PASS",device,[r[3][0][0]["category_mask"] for r in app.results],flush=True)
-        assert len(app.history)==4*len(app.devices)
+        assert len(app.history)==len(app.tree.get_children())==2*len(app.devices)
+        assert not {"mask_policy","known_decision","decision"} & set(app.tree["columns"])
+        for row in app.history:
+            assert all(row[k] not in (None,"") for k in app.columns)
+            assert row["review"]==("Evet" if row["ead_decision"]!=row["pc_decision"] else "Hayır")
+            assert row["ensemble_or"]==("Kusurlu" if "Kusurlu" in
+                                        (row["ead_decision"],row["pc_decision"]) else "Normal")
         with tempfile.TemporaryDirectory() as tmp:
             dest=Path(tmp)/"test.csv"
             with patch("run_desktop.filedialog.asksaveasfilename",return_value=str(dest)):
@@ -66,6 +72,9 @@ def main():
             with dest.open(encoding="utf-8-sig") as f:
                 exported=list(csv.DictReader(f))
             assert len(exported)==len(app.history)
+            assert len({r["inspection_id"] for r in exported})==len(exported)
+            assert all(r["ead_anomaly_score"] and r["pc_anomaly_score"] for r in exported)
+            assert not {"mask_policy","known_decision"} & exported[0].keys()
             assert all(r["ensemble_or"] and r["category_mask"] for r in exported)
         mode,run,category,device,lighting,routed=app.inspection_options()
         for cat,name in models.labels.items():
