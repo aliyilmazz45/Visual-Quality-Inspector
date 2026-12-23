@@ -97,3 +97,7 @@ scripts/fit_wide_all.py ile sabit ImageNet omurgası ve 512 vektör, toplam 720 
 İki modelden biri kendi özgün görüntü eşiğini aşınca VEYA kusurlu der. Ayrışma ayrıca kontrol uyarısıdır. İki CSV satırı aynı inceleme kimliğini taşır. Ortak standart maskelerde renkli, birleşim ve kesişim görünümleri var. Tek model ve hızlı akış korunur. Ağırlık, kategori tablosu, eşik veya varsayılan model değişmedi.
 
 scripts/report_or.py 1725 eşleşen otomatik tahmini yeniden hesaplar. Aydınlatma kapalı. İkincil arşiv karşılaştırması, bağımsız yeni test sayılmaz. Her skor kendi görüntü eşiğine bölünür. VEYA için maksimum oranın makro AUROC değeri %98,44, eşit ortalama için %98,52. VEYA doğruluk %92,46, kategori makro F1 %94,89, kusur F1 %95,00, kaçan 24, yanlış alarm 106. Hızlı akışta 82 ve 80. Modellerin ayrıştığı 200 görüntünün 128'i kusurlu. Deride 32/32 normal yanlış alarm. Bilinen test sonuçlarıyla kategoriye özel seçim yapılmadı. Yeni doğrulama için bağımsız gerçek kusur ve normal örnekleri gerekir.
+
+## 2026-12-23 · Katmanlı görünüm
+
+scripts/evaluate_agreement.py --layered ile sabit modeller, bilinen kategori, 256 px ve 1725 görüntüde ikincil ölçüm. 1258 kusurluda makro Dice / IoU / piksel recall / kesinlik yüzdeleri kırmızı için 47,49 / 34,65 / 84,07 / 40,60, kırmızı + turuncu için 47,32 / 34,51 / 88,96 / 38,33, tüm renkler için 32,15 / 22,02 / 96,44 / 22,65. Normal görüntüde makro alan sırasıyla %0,90, %2,63, %7,48. Tüm görüntülerde piksel sayıları toplandığında tekil kırmızı, turuncu, sarı isabeti %44,81, %10,55 ve %4,38. Renkler güven skoru değildir.

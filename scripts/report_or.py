@@ -93,6 +93,33 @@ def main():
     <p>Birleşim geniş alanı, kesişim iki modelin ortak alanını gösterir. Piksel recall gerçek kusurun ne kadarını
     kapsadığımızı ölçer. Dice ve IoU gereksiz işaretlenen alanları da hesaba katar. Bunlar görüntü kararını değiştirmez.</p>"""
     body += table(["Maske",*mask_fields],masks)
+    layer_file = R/"region-layers.json"
+    if layer_file.exists():
+        layer = read(layer_file)
+        assert layer["config"] == mask["config"]
+        assert layer["names"] == ["red","red_or_orange","all","orange_only","yellow_only"]
+        assert layer["categories"].keys() == labels.keys()
+        for i,j in ((0,2),(2,3)):
+            assert max(abs(x-y) for x,y in zip(layer["macro"][i],mask["macro"][j])) < .0005
+        body += """<h2>Katmanlı harita · Üç farklı sınır</h2>
+        <p>Kırmızı iki standart maskenin ortak alanı. Turuncu tek modelin odaklı alanı.
+        Sarı geriye kalan tek model alanı. Renkler olasılık göstermez.
+        İlk dört yüzde kusurlu görüntülerde kategori ortalamasıdır. Son sütun normal görüntülerde
+        işaretlenen ortalama alan yüzdesidir. Ölçüm 256 × 256 çözünürlükte yapıldı.</p>"""
+        body += table(["Alan",*mask_fields,"Normalde alan"],
+                      [[name,*map(pct,layer["macro"][i]),pct(layer["normal_area_macro"][i])]
+                       for i,name in enumerate(["Kırmızı","Kırmızı + turuncu","Tüm renkler"])])
+        body += """<p>Aşağıda 1.725 görüntünün tüm pikselleri birlikte sayıldı. Her renk tek başına ele alındı.
+        Büyük alanlar bu hesapta daha fazla ağırlık taşır.</p>"""
+        body += table(["Renk","İşaretlenen piksel","Gerçek kusur pikseli","İsabet %"],
+                      [[name,sum(c["area"][i] for c in layer["categories"].values()),
+                        sum(c["hits"][i] for c in layer["categories"].values()),
+                        pct(layer["pixel_precision_all"][i])]
+                       for name,i in [("Kırmızı",0),("Turuncu",3),("Sarı",4)]])
+        body += table(["Ürün","Dice kırmızı","Dice kırmızı + turuncu","Dice tümü",
+                       "Recall kırmızı","Recall kırmızı + turuncu","Recall tümü"],
+                      [[label,*[pct(layer["categories"][cat]["metrics"][i][j])
+                               for j in (0,2) for i in range(3)]] for cat,label in labels.items()])
     body += "<h2>WideResNet50-2 · Bilinen kategori, 512 referans vektörü</h2>"
     body += table(["Eğitim kaynağı","Kaçan","Yanlış alarm","Doğruluk","F1",*mask_fields],wide)
     out = ROOT/"deliverables/VQI-VEYA.html"

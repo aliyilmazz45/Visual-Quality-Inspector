@@ -47,6 +47,17 @@ def main():
             actual = np.asarray(ImageTk.getimage(app.photos[1]))[:,:,0]
             assert np.array_equal(actual > 0, op(base[4][:,:,0],base[6][:,:,0]))
             assert original == [x[0] for x in entry[2]]
+        app.region_view.set("Katmanlı")
+        app.show_result()
+        root.update()
+        colored = np.asarray(ImageTk.getimage(app.photos[1]))[:,:,:3]
+        union = np.logical_or(base[4][:,:,0],base[6][:,:,0])
+        common = np.logical_and(base[4][:,:,0],base[6][:,:,0])
+        focused = np.logical_or(focus[4][:,:,0],focus[6][:,:,0])
+        assert np.array_equal(colored.any(axis=2),union)
+        assert np.array_equal(colored[:,:,1] == 30,common)
+        assert np.array_equal(colored[:,:,1] == 126,focused & ~common)
+        assert original == [x[0] for x in entry[2]]
         print("PASS", device, [r["anomaly_score"] for r in original])
     finally:
         app.close()

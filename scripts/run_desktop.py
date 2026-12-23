@@ -21,6 +21,7 @@ from image_zoom import ImageZoom, MapLens
 from lighting import desktop_exposure
 from mask_focus import focus_threshold
 from mask_agreement import agreement_image
+from region_layers import layers, PALETTE
 from vote import or_verdict
 from input_quality import warnings_for
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
@@ -598,7 +599,14 @@ class Desktop:
         combined = agreement_image(results[0][2], results[1][2]) if len(results) == 2 else None
         if combined is not None:
             region = self.region_view.get()
-            if region != "Renkli":
+            options = ("Renkli", "Birleşim", "Kesişim") + (("Katmanlı",) if can_focus else ())
+            if region not in options:
+                region = "Renkli"
+                self.region_view.set(region)
+            if region == "Katmanlı":
+                a,b = results
+                combined = Image.fromarray(PALETTE[layers(a[2],b[2],a[3][1],b[3][1])])
+            elif region != "Renkli":
                 white = np.asarray(combined)
                 selected = white.any(axis=2) if region == "Birleşim" else (white == 255).all(axis=2)
                 combined = Image.fromarray(selected.astype(np.uint8) * 255)
@@ -608,7 +616,7 @@ class Desktop:
             message += " · Kararlar farklı, kontrol edin" if first["review"] == "Evet" else " · İki model aynı fikirde"
             ttk.Label(bar, text=message, style="CardTitle.TLabel").pack(side="left")
             select = ttk.Combobox(bar, textvariable=self.region_view, state="readonly", width=10,
-                                  values=("Renkli", "Birleşim", "Kesişim"))
+                                  values=options)
             select.pack(side="right")
             select.bind("<<ComboboxSelected>>", lambda _: self.show_result(keep_view=True))
             ttk.Label(bar, text="Ortak harita  ", style="CardMuted.TLabel").pack(side="right")
@@ -657,7 +665,8 @@ class Desktop:
             if column == 0 and adjusted is not None:
                 pictures.insert(1, (adjusted, f"Model girdisi · {gain_text}×"))
             if column == 0 and combined is not None:
-                pictures.insert(1, (combined, f"{region} · Standart maskeler"))
+                caption = "Katmanlı · Ortak ve odaklı alanlar" if region == "Katmanlı" else f"{region} · Standart maskeler"
+                pictures.insert(1, (combined, caption))
             for picture, caption in pictures:
                 if picture is None:
                     continue
@@ -689,6 +698,12 @@ class Desktop:
                               style="CardMuted.TLabel", justify="center", wraplength=195).pack(pady=(0, 8))
                 elif picture is combined:
                     lens.attach(display, thumb.size, "İki model")
+                    if region == "Katmanlı":
+                        for color, text in [("#FF5566", "İki modelin ortak alanı"),
+                                            ("#FF7E16", "Tek modelin odaklı alanı"),
+                                            ("#FFDA32", "Kalan tek model alanı")]:
+                            ttk.Label(panel, text="●  " + text, style="Card.TLabel", foreground=color).pack()
+                        continue
                     if region != "Renkli":
                         key = "En az biri işaretledi" if region == "Birleşim" else "İkisi de işaretledi"
                         ttk.Label(panel, text="Beyaz · " + key, style="Card.TLabel").pack()
