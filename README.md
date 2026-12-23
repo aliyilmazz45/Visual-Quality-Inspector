@@ -22,7 +22,30 @@ Tam çevrimdışı masaüstü için iki modelin 15 kategorilik yerel ağırlıkl
 
 Normal `train/good` örnekleri, sabit seed ve görüntü kimliği denetimiyle eğitim ile normal validation bölümlerine ayrılır. Görüntü ve piksel eşikleri normal validation skorlarından belirlenir. Resmî test, modeller ve eşikler dondurulduktan sonra performans ölçümünde kullanılır. Anomali skoru olasılık değildir. Uygulama kusur türü adı vermez ve kapsam dışı fotoğraflarda güvenilir ret davranışı henüz doğrulanmamıştır. [Değerlendirme protokolü](docs/EVALUATION.md)
 
-### Resmî test sonuçları
+### Masaüstü uygulamasının sonuçları
+
+Uygulama 15 kategoride EfficientAD-S (kategori başına 70.000 adım) ile PatchCore kararlarını **VEYA** kuralıyla birleştirir. Modellerden birinin kendi eşiğini aşması kusur kararı için yeterlidir. İki model farklı karar verdiğinde uygulama ayrıca insan incelemesi önerir.
+
+| Yöntem | Doğruluk | Kusur duyarlılığı | Kesinlik | Kusur F1 | Kaçan kusur | Yanlış alarm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| EfficientAD-S 70K | %90,61 | %92,85 | %94,19 | %93,51 | 90 | 72 |
+| PatchCore | %91,07 | %93,16 | %94,52 | %93,84 | 86 | 68 |
+| **VEYA** | **%92,46** | **%98,09** | **%92,09** | **%95,00** | **24** | **106** |
+
+Bu karşılaştırmayı 1.725 resmî test görüntüsünün eşleşen otomatik kategori kayıtlarıyla yeniden hesapladık. Tabloda kusurlu sınıf için tüm görüntüleri birlikte saydık. VEYA kararında 15 kategorinin F1 ortalaması %94,89, görüntü AUROC ortalaması %98,44 oldu. Aynı test kayıtlarını yeniden kullandığımız için bağımsız bir doğrulama hâlâ gerekli.
+
+İki model birlikte 1.106 kusuru buldu. Yalnız EfficientAD 62, yalnız PatchCore 66 kusuru yakaladı. Böylece 1.258 kusurlu görüntünün 1.234’ünü tespit ettik. Buna karşılık 467 sağlam görüntünün 106’sı yanlış alarm aldı. Deride 32 sağlam örneğin tamamı, halıda ise 28 sağlam örneğin 19’u yanlış alarm aldı.
+
+**Konum ölçümü** için bilinen kategoriyle 1.258 kusurlu görüntüde 256 × 256 piksel maskeleri karşılaştırdık. Masaüstünün kullandığı `first_routes` için kategori ortalamaları Dice %52,60, IoU %38,38, piksel duyarlılığı %57,21 ve piksel kesinliği %65,64 oldu. Isı haritası ve maske, operatörün kusuru arayacağı alanı gösterir. İnce kusur sınırları eksik kalabilir.
+
+Yerel deney kayıtları hazırsa [karar karşılaştırmasını](scripts/report_or.py) ve [maske karşılaştırmasını](scripts/report_mask_routes.py) aşağıdaki komutlarla yeniden oluşturabilirsiniz. Bu komutlar eğitim başlatmaz.
+
+```powershell
+.\.venv-demo\Scripts\python.exe scripts/report_or.py
+.\.venv-demo\Scripts\python.exe scripts/report_mask_routes.py
+```
+
+### İlk deneyin resmî test sonuçları (EfficientAD 5.000 adım)
 
 `full-01` koşusunda 1.725 resmî test görüntüsü kullanıldı. Tablo, kategori başına hesaplanan ölçütlerin 15 kategori üzerindeki makro ortalamasını gösterir.
 
