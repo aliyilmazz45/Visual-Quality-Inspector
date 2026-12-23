@@ -39,6 +39,14 @@ def main():
             assert np.array_equal(both[index] > 0, base[index] > 0)
             assert np.array_equal(both[index] == 255, focus[index] > 0)
         assert np.array_equal(both[1], np.asarray(agreement_image(base[4][:,:,0],base[6][:,:,0])))
+        assert all(r["ensemble_or"] == "Kusurlu" and r["review"] == "Evet" for r in original)
+        for name, op in [("Birleşim", np.logical_or), ("Kesişim", np.logical_and)]:
+            app.region_view.set(name)
+            app.show_result()
+            root.update()
+            actual = np.asarray(ImageTk.getimage(app.photos[1]))[:,:,0]
+            assert np.array_equal(actual > 0, op(base[4][:,:,0],base[6][:,:,0]))
+            assert original == [x[0] for x in entry[2]]
         print("PASS", device, [r["anomaly_score"] for r in original])
     finally:
         app.close()

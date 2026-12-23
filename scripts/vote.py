@@ -16,3 +16,9 @@ def fuse(a,b,rule):
 def decision(a,b,rule):
     score = fuse(a,b,rule)
     return score, ("İnceleme" if (a>1)!=(b>1) else "Kusurlu" if score>1 else "Normal")
+
+
+def or_verdict(ead_positive, pc_positive):
+    """Use original image thresholds. Disagreement is a separate review flag."""
+    return ("Kusurlu" if ead_positive or pc_positive else "Normal",
+            "Evet" if ead_positive != pc_positive else "Hayır")

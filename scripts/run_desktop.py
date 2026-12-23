@@ -21,13 +21,13 @@ from image_zoom import ImageZoom, MapLens
 from lighting import desktop_exposure
 from mask_focus import focus_threshold
 from mask_agreement import agreement_image
-from vote import decision as combined_decision
+from vote import or_verdict
 from input_quality import warnings_for
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
 
 BASELINE = "full-01"
 REFERENCE = "efficientad-70k-01"
-MODELS = {"efficientad": "EfficientAD", "patchcore": "PatchCore", "compare": "İkisi yan yana", "fast": "Hızlı otomatik"}
+MODELS = {"efficientad": "EfficientAD", "patchcore": "PatchCore", "compare": "İkisi yan yana · VEYA", "fast": "Hızlı otomatik"}
 LIMIT = 12
 GAINS = {f"{n / 100:.2f}×".replace(".", ","): n / 100 for n in range(50, 151, 5)}
 LENS_LEVELS = {"1,25×": 1.25, "1,5×": 1.5, "2×": 2, "2,5×": 2.5, "3×": 3, "4×": 4}
@@ -48,6 +48,8 @@ HISTORY = {
     "category": ("Kategori", "Otomatik tanınan veya elle seçilen kategori."),
     "model": ("Model", "Kusur kararını veren yöntem."),
     "decision": ("Karar", "Skor görüntü eşiğini aşarsa Kusurlu."),
+    "ensemble_or": ("VEYA kararı", "İkili modda en az bir model kusur bulursa Kusurlu. Aynı incelemenin iki satırında tekrarlanır."),
+    "review": ("Gözden geçir", "İki model ayrıştığında Evet. Tek modelde boş."),
     "mask_policy": ("Hızlı akış · maske", "Kategoriye göre önerilen ilk görünüm. Elle görünüm değişikliği kararı etkilemez."),
     "known_decision": ("Referans etiket", "Hazır örneğin bilinen etiketi."),
     "anomaly_score": ("Anomali skoru", "Modelin kendi ölçeğindeki şüphe skoru."),
@@ -228,6 +230,11 @@ class LocalModels:
 
             focused = render(focus_threshold(values, pixel_threshold, fraction)) if fraction else None
             results.append((result, *render(pixel_threshold), focused))
+        verdict, review = "", ""
+        if mode == "compare":
+            verdict, review = or_verdict(*(row["decision"] == "Kusurlu" for row, *_ in results))
+        for row, *_ in results:
+            row.update(ensemble_or=verdict, review=review)
         truth = None
         if path == DEMO and DEMO_MASK.is_file():
             with Image.open(DEMO_MASK) as mask:
@@ -241,6 +248,7 @@ class Desktop:
     def __init__(self, window, models):
         self.window, self.models = window, models
         self.lens_level = tk.StringVar(window, value="2×")
+        self.region_view = tk.StringVar(window, value="Renkli")
         self.fast_view = tk.StringVar(window)
         self.mask_view = tk.StringVar(window, value="Birlikte")
         self.worker = ThreadPoolExecutor(max_workers=1)
@@ -589,11 +597,23 @@ class Desktop:
         view = selection.get() if can_focus else "Standart"
         combined = agreement_image(results[0][2], results[1][2]) if len(results) == 2 else None
         if combined is not None:
-            ratios = [row["anomaly_score"] / row["threshold"] for row, *_ in results]
-            _, status = combined_decision(*ratios, "mean")
-            message = ("Kararlar farklı · Elle inceleyin" if status == "İnceleme"
-                       else f"İki modelin ortak kararı · {status}")
-            ttk.Label(analysis, text=message, style="CardTitle.TLabel").pack(anchor="w")
+            region = self.region_view.get()
+            if region != "Renkli":
+                white = np.asarray(combined)
+                selected = white.any(axis=2) if region == "Birleşim" else (white == 255).all(axis=2)
+                combined = Image.fromarray(selected.astype(np.uint8) * 255)
+            bar = ttk.Frame(analysis, style="Card.TFrame")
+            bar.pack(fill="x", pady=3)
+            message = "VEYA · " + first["ensemble_or"]
+            message += " · Kararlar farklı, kontrol edin" if first["review"] == "Evet" else " · İki model aynı fikirde"
+            ttk.Label(bar, text=message, style="CardTitle.TLabel").pack(side="left")
+            select = ttk.Combobox(bar, textvariable=self.region_view, state="readonly", width=10,
+                                  values=("Renkli", "Birleşim", "Kesişim"))
+            select.pack(side="right")
+            select.bind("<<ComboboxSelected>>", lambda _: self.show_result(keep_view=True))
+            ttk.Label(bar, text="Ortak harita  ", style="CardMuted.TLabel").pack(side="right")
+            ttk.Label(analysis, text="Tek bir modelin uyarısı kusur kararı için yeterli. Yanlış alarm artabilir.",
+                      style="CardMuted.TLabel", wraplength=520).pack(anchor="w")
         if can_focus:
             switch = ttk.Frame(analysis, style="Card.TFrame")
             switch.pack(fill="x", pady=(4, 0))
@@ -637,7 +657,7 @@ class Desktop:
             if column == 0 and adjusted is not None:
                 pictures.insert(1, (adjusted, f"Model girdisi · {gain_text}×"))
             if column == 0 and combined is not None:
-                pictures.insert(1, (combined, "İki model · Standart maskeler"))
+                pictures.insert(1, (combined, f"{region} · Standart maskeler"))
             for picture, caption in pictures:
                 if picture is None:
                     continue
@@ -669,6 +689,10 @@ class Desktop:
                               style="CardMuted.TLabel", justify="center", wraplength=195).pack(pady=(0, 8))
                 elif picture is combined:
                     lens.attach(display, thumb.size, "İki model")
+                    if region != "Renkli":
+                        key = "En az biri işaretledi" if region == "Birleşim" else "İkisi de işaretledi"
+                        ttk.Label(panel, text="Beyaz · " + key, style="Card.TLabel").pack()
+                        continue
                     for color, text in [("#FFFFFF", "İki model de işaretledi"),
                                         ("#45C0FF", "Yalnız EfficientAD"),
                                         ("#FFA23A", "Yalnız PatchCore")]:

@@ -91,3 +91,9 @@ CUDA, bellekteki modeller, 15 normal doğrulama görüntüsü × 3 dönüşüml�
 ### WideResNet50-2 ek deneyi
 
 scripts/fit_wide_all.py ile sabit ImageNet omurgası ve 512 vektör, toplam 720 yerine 2903 TRAIN kaynağı. Kalibrasyon yöntemi sabit. scripts/nine_secondary.py wide_resnet50_2 --wide-all ile bilinen kategoride ikincil doğruluk %83,65 → %86,38, F1 %88,15 → %90,52, makro Dice %35,51 → %33,45, IoU %24,65 → %22,77. Kaçan 209 → 136, yanlış alarm 73 → 99. Bu deney hızlı yol dışında tutuldu.
+
+## 2026-12-23 · İkisi yan yana · VEYA
+
+İki modelden biri kendi özgün görüntü eşiğini aşınca VEYA kusurlu der. Ayrışma ayrıca kontrol uyarısıdır. İki CSV satırı aynı inceleme kimliğini taşır. Ortak standart maskelerde renkli, birleşim ve kesişim görünümleri var. Tek model ve hızlı akış korunur. Ağırlık, kategori tablosu, eşik veya varsayılan model değişmedi.
+
+scripts/report_or.py 1725 eşleşen otomatik tahmini yeniden hesaplar. Aydınlatma kapalı. İkincil arşiv karşılaştırması, bağımsız yeni test sayılmaz. Her skor kendi görüntü eşiğine bölünür. VEYA için maksimum oranın makro AUROC değeri %98,44, eşit ortalama için %98,52. VEYA doğruluk %92,46, kategori makro F1 %94,89, kusur F1 %95,00, kaçan 24, yanlış alarm 106. Hızlı akışta 82 ve 80. Modellerin ayrıştığı 200 görüntünün 128'i kusurlu. Deride 32/32 normal yanlış alarm. Bilinen test sonuçlarıyla kategoriye özel seçim yapılmadı. Yeni doğrulama için bağımsız gerçek kusur ve normal örnekleri gerekir.
