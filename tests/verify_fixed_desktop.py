@@ -1,0 +1,82 @@
+"""Offline desktop integration test for the fixed inspection profile."""
+from pathlib import Path
+import sys
+import time
+import tempfile
+import csv
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+from run_desktop import Desktop, LocalModels, REFERENCE, DEMO, tk, torch, ttk, HISTORY
+
+
+def check_widgets(app,widget):
+    for child in widget.winfo_children():
+        assert not isinstance(child,(ttk.Radiobutton,ttk.Checkbutton))
+        if isinstance(child,ttk.Combobox):
+            assert child in (app.device_picker,app.result_picker)
+        check_widgets(app,child)
+
+
+def main():
+    torch.set_num_threads(4)
+    root=tk.Tk()
+    root.withdraw()
+    models=LocalModels()
+    app=Desktop(root,models)
+    try:
+        assert app.ready and app.device.get()==app.devices[-1]
+        assert not hasattr(app,"mode") and not hasattr(app,"category_picker")
+        check_widgets(app,root)
+        normal=models.sample("compare",REFERENCE,"screw")
+        with patch("run_desktop.filedialog.askopenfilenames",return_value=[str(DEMO),str(normal)]):
+            app.choose_button.invoke()
+        errors=[]
+        root.report_callback_exception=lambda *args: errors.append(args)
+        with patch("run_desktop.messagebox.showwarning",side_effect=AssertionError):
+            for device in app.devices:
+                app.device_picker.set(device)
+                app.inspect_button.invoke()
+                assert app.busy and app.device_picker.instate(["disabled"])
+                deadline=time.monotonic()+130
+                while app.busy and time.monotonic()<deadline and not errors:
+                    root.update()
+                    time.sleep(.02)
+                assert not errors, errors
+                assert not app.busy and len(app.results)==2
+                for i,(_,_,_,rows,_) in enumerate(app.results):
+                    app.result_picker.current(i)
+                    app.show_result()
+                    root.update()
+                    assert len(app.photos)>=5
+                    check_widgets(app,root)
+                    assert rows.region is not None and len(rows)==2
+                    assert [r[0]["model"] for r in rows]==["EfficientAD","PatchCore"]
+                    assert all(r[0].keys()==HISTORY.keys() and r[0]["category_mask"].startswith("İlk · ")
+                               and r[0]["lighting_mode"]=="Kapalı" and r[0]["classifier_run_id"]=="full-01"
+                               for r in rows)
+                    if i==0:
+                        assert rows[0][0]["ensemble_or"]=="Kusurlu"
+                print("PASS",device,[r[3][0][0]["category_mask"] for r in app.results],flush=True)
+        assert len(app.history)==4*len(app.devices)
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"test.csv"
+            with patch("run_desktop.filedialog.asksaveasfilename",return_value=str(dest)):
+                app.save_csv()
+            with dest.open(encoding="utf-8-sig") as f:
+                exported=list(csv.DictReader(f))
+            assert len(exported)==len(app.history)
+            assert all(r["ensemble_or"] and r["category_mask"] for r in exported)
+        mode,run,category,device,lighting,routed=app.inspection_options()
+        for cat,name in models.labels.items():
+            sample=models.sample(mode,run,cat)
+            rows=models.inspect(sample,mode,run,category,device,None,lighting,routed)[2]
+            assert rows.region is not None and rows[0][0]["category"]==name
+            assert all(r[3] is not None for r in rows)
+        print("PASS CSV and all categories",len(models.labels),device)
+    finally:
+        app.close()
+
+
+if __name__=="__main__":
+    main()

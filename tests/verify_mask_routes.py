@@ -7,7 +7,7 @@ import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from run_desktop import Desktop, LocalModels, tk, torch, REFERENCE, HISTORY, rule_label
+from run_desktop import ResearchDesktop as Desktop, LocalModels, tk, torch, REFERENCE, HISTORY, rule_label
 from mask_runtime import settings
 
 

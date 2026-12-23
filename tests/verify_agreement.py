@@ -5,7 +5,7 @@ import numpy as np
 from PIL import ImageTk
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from mask_agreement import agreement, agreement_image, COLORS
-from run_desktop import Desktop, LocalModels, REFERENCE, DEMO, tk, torch
+from run_desktop import ResearchDesktop as Desktop, LocalModels, REFERENCE, DEMO, tk, torch
 
 
 def main():

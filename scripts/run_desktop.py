@@ -263,15 +263,10 @@ class LocalModels:
         return image, truth, results, preview if gain != 1.0 else None
 
 
-class Desktop:
+class ResearchDesktop:
     def __init__(self, window, models):
         self.window, self.models = window, models
         self.lens_level = tk.StringVar(window, value="2×")
-        self.region_view = tk.StringVar(window, value="Renkli")
-        self.route_mask = tk.BooleanVar(window, value=False)
-        self.mask_rule = tk.StringVar(window, value="Sıkı seçim")
-        self.fast_view = tk.StringVar(window)
-        self.mask_view = tk.StringVar(window, value="Birlikte")
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.window.protocol("WM_DELETE_WINDOW", self.close)
         self.window.title("Visual Quality Inspector")
@@ -280,15 +275,8 @@ class Desktop:
         self.window.minsize(960, 600)
         self.image_height = 198 if screen_height < 900 else 245
         self.paths, self.history, self.results, self.photos = [], [], [], []
-        self.run_by_mode = {}
         self.busy = False
-        self.mode = tk.StringVar(value=next((key for key in MODELS if models.available[key]), ""))
-        self.run = tk.StringVar()
-        self.category = tk.StringVar(value="Otomatik")
-        self.category_ids = {name: key for key, name in models.labels.items()}
-        self.device = tk.StringVar(value="cpu")
-        self.light = tk.StringVar(value="Kapalı")
-        self.gain = tk.StringVar(value="1,20×")
+        self.init_options(window, models)
         self.apply_theme()
         header = ttk.Frame(window, style="Side.TFrame", padding=(24, 16))
         header.grid(row=0, column=0, columnspan=2, sticky="ew")
@@ -296,6 +284,54 @@ class Desktop:
         ttk.Label(header, text="Yerel ürün ve kusur inceleme", style="SideMuted.TLabel").pack(side="left", padx=18)
         window.columnconfigure(1, weight=1)
         window.rowconfigure(1, weight=1)
+        self.build_settings(window, models, screen_height)
+        tabs = ttk.Notebook(window)
+        tabs.grid(row=1, column=1, sticky="nsew", padx=12, pady=12)
+        review = ttk.Frame(tabs, padding=16)
+        history = ttk.Frame(tabs, padding=16)
+        tabs.add(review, text="İnceleme")
+        tabs.add(history, text="Sonuç geçmişi")
+        toolbar = ttk.Frame(review)
+        toolbar.pack(fill="x")
+        self.choose_button = ttk.Button(toolbar, text="Görüntü seç", style="Primary.TButton", command=self.choose_files)
+        self.inspect_button = ttk.Button(toolbar, text="İncele", command=self.run_selected)
+        self.build_actions(toolbar)
+        self.status = ttk.Label(review, text="PNG veya JPEG · En fazla 12 görüntü", style="Muted.TLabel")
+        self.status.pack(anchor="w", pady=(10, 8))
+        self.result_picker = ttk.Combobox(review, state="readonly")
+        self.result_picker.bind("<<ComboboxSelected>>", lambda _: self.show_result())
+        self.viewport = ttk.Frame(review)
+        self.viewport.pack(fill="both", expand=True, pady=(8, 0))
+        self.canvas = tk.Canvas(self.viewport, background=BACKGROUND, highlightthickness=0)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(self.viewport, orient="vertical", command=self.canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        self.preview = ttk.Frame(self.canvas)
+        anchor = self.canvas.create_window(0, 0, window=self.preview, anchor="nw")
+        self.preview.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>", lambda event: self.canvas.itemconfigure(anchor, width=event.width))
+        self.canvas.bind_all("<MouseWheel>", self.scroll_preview, add="+")
+        self.build_history(history)
+        self.update_controls()
+        self.show_result()
+
+    def init_options(self, window, models):
+        self.region_view = tk.StringVar(window, value="Renkli")
+        self.route_mask = tk.BooleanVar(window, value=False)
+        self.mask_rule = tk.StringVar(window, value="Sıkı seçim")
+        self.fast_view = tk.StringVar(window)
+        self.mask_view = tk.StringVar(window, value="Birlikte")
+        self.run_by_mode = {}
+        self.mode = tk.StringVar(value=next((key for key in MODELS if models.available[key]), ""))
+        self.run = tk.StringVar()
+        self.category = tk.StringVar(value="Otomatik")
+        self.category_ids = {name: key for key, name in models.labels.items()}
+        self.device = tk.StringVar(value="cpu")
+        self.light = tk.StringVar(value="Kapalı")
+        self.gain = tk.StringVar(value="1,20×")
+
+    def build_settings(self, window, models, screen_height):
         settings = ttk.Frame(window, style="Side.TFrame", padding=(18, 6))
         settings.grid(row=1, column=0, sticky="ns", padx=(12, 0), pady=12)
         ttk.Label(settings, text="Anomali modeli", style="SideHeading.TLabel").pack(anchor="w")
@@ -326,39 +362,11 @@ class Desktop:
         self.light_hint = ttk.Label(settings, style="SideMuted.TLabel", wraplength=215)
         self.light_hint.pack(anchor="w", pady=4)
 
-        tabs = ttk.Notebook(window)
-        tabs.grid(row=1, column=1, sticky="nsew", padx=12, pady=12)
-        review = ttk.Frame(tabs, padding=16)
-        history = ttk.Frame(tabs, padding=16)
-        tabs.add(review, text="İnceleme")
-        tabs.add(history, text="Sonuç geçmişi")
-        toolbar = ttk.Frame(review)
-        toolbar.pack(fill="x")
-        self.choose_button = ttk.Button(toolbar, text="Görüntü seç", style="Primary.TButton", command=self.choose_files)
-        self.inspect_button = ttk.Button(toolbar, text="İncele", command=self.run_selected)
+    def build_actions(self, toolbar):
         self.sample_button = ttk.Button(toolbar, text="Normal örnek", command=self.run_sample)
         self.demo_button = ttk.Button(toolbar, text="Kablo hata örneği", command=self.run_demo)
         for button in (self.choose_button, self.inspect_button, self.sample_button, self.demo_button):
             button.pack(side="left", padx=(0, 6))
-        self.status = ttk.Label(review, text="PNG veya JPEG · En fazla 12 görüntü", style="Muted.TLabel")
-        self.status.pack(anchor="w", pady=(10, 8))
-        self.result_picker = ttk.Combobox(review, state="readonly")
-        self.result_picker.bind("<<ComboboxSelected>>", lambda _: self.show_result())
-        self.viewport = ttk.Frame(review)
-        self.viewport.pack(fill="both", expand=True, pady=(8, 0))
-        self.canvas = tk.Canvas(self.viewport, background=BACKGROUND, highlightthickness=0)
-        self.canvas.pack(side="left", fill="both", expand=True)
-        scrollbar = ttk.Scrollbar(self.viewport, orient="vertical", command=self.canvas.yview)
-        scrollbar.pack(side="right", fill="y")
-        self.canvas.configure(yscrollcommand=scrollbar.set)
-        self.preview = ttk.Frame(self.canvas)
-        anchor = self.canvas.create_window(0, 0, window=self.preview, anchor="nw")
-        self.preview.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>", lambda event: self.canvas.itemconfigure(anchor, width=event.width))
-        self.canvas.bind_all("<MouseWheel>", self.scroll_preview, add="+")
-        self.build_history(history)
-        self.update_controls()
-        self.show_result()
 
     def apply_theme(self):
         self.window.configure(background=BACKGROUND)
@@ -528,9 +536,7 @@ class Desktop:
     def run_demo(self):
         self.submit([DEMO], "Kusurlu test örneği")
 
-    def submit(self, paths, reference):
-        if self.busy:
-            return
+    def inspection_options(self):
         mode, run = self.mode.get(), self.run.get()
         category = self.category_ids.get(self.category.get())
         lighting = (self.light.get(), GAINS[self.gain.get()])
@@ -538,6 +544,12 @@ class Desktop:
         routed = mode == "compare" and self.route_mask.get()
         if routed and self.mask_rule.get() == "İlk kategori seçimi":
             routed = "first"
+        return mode, run, category, device, lighting, routed
+
+    def submit(self, paths, reference):
+        if self.busy:
+            return
+        mode, run, category, device, lighting, routed = self.inspection_options()
         self.busy = True
         self.status.configure(text=f"{len(paths)} görüntü işleniyor…")
         self.update_options()
@@ -585,13 +597,16 @@ class Desktop:
     def format_value(value):
         return f"{value:.5g}" if isinstance(value, float) else value if value is not None else ""
 
-    def show_result(self, keep_view=False):
+    def clear_preview(self):
         for child in self.preview.winfo_children():
             child.destroy()
         self.photos.clear()
         self.canvas.yview_moveto(0)
         for column in range(3):
             self.preview.columnconfigure(column, weight=0, uniform="")
+
+    def show_result(self, keep_view=False):
+        self.clear_preview()
         index = self.result_picker.current()
         if index < 0:
             self.preview.columnconfigure(0, weight=1)
@@ -798,6 +813,129 @@ class Desktop:
     def close(self):
         self.worker.shutdown(wait=False, cancel_futures=True)
         self.window.destroy()
+
+
+class Desktop(ResearchDesktop):
+    """Public desktop entry point. No editable model, threshold or routing settings."""
+
+    def init_options(self, window, models):
+        self.devices = ("cpu", "cuda") if torch.cuda.is_available() else ("cpu",)
+        self.device = tk.StringVar(window, value=self.devices[-1])
+        self.ready = bool(models.available["compare"].get(REFERENCE))
+
+    def build_settings(self, window, models, screen_height):
+        window.columnconfigure(0, weight=0)
+
+    def build_actions(self, toolbar):
+        self.choose_button.pack(side="left", padx=(0, 8))
+        self.inspect_button.pack(side="left")
+        self.device_picker = ttk.Combobox(toolbar, values=self.devices, textvariable=self.device,
+                                          state="readonly", width=9)
+        self.device_picker.pack(side="right")
+        ttk.Label(toolbar, text="Cihaz", style="Muted.TLabel").pack(side="right", padx=8)
+
+    def inspection_options(self):
+        return "compare", REFERENCE, None, self.device.get(), ("Kapalı", 1.0), "first"
+
+    def update_controls(self):
+        self.update_options()
+        if not self.ready:
+            self.status.configure(text="Yerel modeller eksik veya uyumsuz. İnceleme başlatılamıyor.")
+
+    def update_options(self):
+        active = self.ready and not self.busy
+        self.choose_button.state(["!disabled"] if active else ["disabled"])
+        self.inspect_button.state(["!disabled"] if active and self.paths else ["disabled"])
+        self.device_picker.configure(state="readonly" if active else "disabled")
+
+    def show_result(self, keep_view=False):
+        self.clear_preview()
+        index = self.result_picker.current()
+        if index < 0:
+            self.preview.columnconfigure(0, weight=1)
+            box = ttk.Frame(self.preview, style="Card.TFrame", padding=30)
+            box.grid(sticky="ew")
+            ttk.Label(box, text="İncelemek için görüntü seçin", style="CardTitle.TLabel").pack(anchor="w")
+            ttk.Label(box, text="Bir veya birkaç fotoğraf seçip İncele’ye basın. Ürün kategorisi otomatik tanınır.",
+                      style="CardMuted.TLabel", wraplength=650).pack(anchor="w", pady=8)
+            return
+        path, source, truth, rows, _ = self.results[index]
+        first = rows[0][0]
+        verdict = first["ensemble_or"]
+        bar = ttk.Frame(self.preview, style="Card.TFrame", padding=(16, 10))
+        bar.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 10))
+        ttk.Label(bar, text=f"{first['category']}  ·  {verdict}", style="CardTitle.TLabel",
+                  foreground=ACCENT if verdict=="Normal" else "#FFACAA").pack(anchor="w")
+        alerts = []
+        if first["review"] == "Evet":
+            alerts.append("Modeller farklı karar verdi. İşaretli bölgeyi kontrol edin.")
+        if first["scope"] == "Kontrol önerilir":
+            alerts.append("Kategori belirsiz. Ürünün desteklenen kategorilerden biri olduğunu doğrulayın.")
+        if first["quality"]:
+            alerts.append(first["quality"])
+        if rows.region is None:
+            alerts.append("Kategori maskesi oluşturulamadı. Yerel maske dosyalarını kontrol edin.")
+        for alert in alerts:
+            ttk.Label(bar, text=alert, style="Card.TLabel", foreground="#FFCB83",
+                      wraplength=790).pack(anchor="w", pady=2)
+        ttk.Label(bar, text="En az bir model kusur gördüğünde ortak karar Kusurlu olur.",
+                  style="CardMuted.TLabel").pack(anchor="w", pady=(3, 0))
+
+        a,b = rows
+        layered = None
+        if a[3] is not None and b[3] is not None:
+            layered = Image.fromarray(PALETTE[layers(a[2], b[2], a[3][1], b[3][1])])
+
+        def panel(row, col, title):
+            self.preview.columnconfigure(col, weight=1, uniform="result")
+            frame = ttk.Frame(self.preview, style="Card.TFrame", padding=12)
+            frame.grid(row=row, column=col, sticky="nsew", padx=4, pady=4)
+            ttk.Label(frame, text=title, style="CardTitle.TLabel").pack(anchor="w")
+            return frame
+
+        def picture(frame, image, caption, kind, size=265):
+            if image is None:
+                ttk.Label(frame, text="Görüntü oluşturulamadı", style="CardMuted.TLabel").pack(pady=30)
+                return
+            thumb = image.copy()
+            thumb.thumbnail((size, self.image_height), Image.Resampling.NEAREST if kind=="mask"
+                            else Image.Resampling.LANCZOS)
+            photo = ImageTk.PhotoImage(thumb)
+            self.photos.append(photo)
+            widget = ttk.Label(frame, image=photo, style="Card.TLabel")
+            widget.pack(pady=(10, 5))
+            label = ttk.Label(frame, text=caption, style="CardMuted.TLabel", wraplength=245)
+            label.pack(pady=4)
+            if kind=="source":
+                return MapLens(source, widget, photo, label, 2), widget
+            lens.attach(widget, thumb.size, caption)
+
+        original = panel(1, 0, "Girdi")
+        lens, widget = picture(original, source, "Orijinal görüntü", "source")
+        widget.configure(cursor="hand2")
+        widget.bind("<Button-1>", lambda _: self.open_zoom(path, lens.point))
+        ttk.Button(original, text="Girdiyi büyüt", command=lambda: self.open_zoom(path, lens.point)).pack(pady=5)
+        mask = panel(1, 1, "Kusur konumu")
+        picture(mask, rows.region, "Beyaz alan · Kategori maskesi", "mask")
+        ttk.Label(mask, text="Maske üzerinde gezinerek girdiyi yakınlaştırın. Tıklayarak noktayı sabitleyin.",
+                  style="CardMuted.TLabel", wraplength=245).pack(pady=5)
+        color = panel(1, 2, "Katmanlı harita")
+        picture(color, layered, "İki modelin işaretlediği alanlar", "mask")
+        if layered is not None:
+            for shade, text in [("#FF5566","İki modelin ortak alanı"),("#FF7E16","Tek modelin odaklı alanı"),
+                                ("#FFDA32","Kalan tek model alanı")]:
+                ttk.Label(color,text="●  "+text,style="Card.TLabel",foreground=shade).pack(anchor="w")
+        for col,(row, heat, _, _) in enumerate(rows):
+            frame = panel(2, col, row["model"]+" · "+row["decision"])
+            picture(frame, heat, row["model"]+" anomali haritası", "heat", 205)
+            ttk.Label(frame,text=f"Skor {row['anomaly_score']:.4f} · Eşik {row['threshold']:.4f}",
+                      style="CardMuted.TLabel").pack()
+        info = panel(2, 2, "İnceleme bilgisi")
+        ttk.Label(info, text="Anomali skoru olasılık değildir. Her model kendi eşiğini kullanır. "
+                  "Renkler işaretlenen alanların örtüşmesini gösterir.",
+                  style="CardMuted.TLabel",wraplength=245).pack(anchor="w", pady=12)
+        if truth is not None:
+            picture(info, truth, "Gerçek kusur maskesi", "mask", 180)
 
 
 def main():

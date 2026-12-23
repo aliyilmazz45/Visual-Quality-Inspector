@@ -7,7 +7,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from run_desktop import BASELINE, REFERENCE, MODELS, Desktop, LocalModels, tk, torch
+from run_desktop import BASELINE, REFERENCE, MODELS, ResearchDesktop as Desktop, LocalModels, tk, torch
 
 
 def main():

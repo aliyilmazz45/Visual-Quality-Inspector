@@ -4,31 +4,13 @@
 
 Proje klasöründe **VQI-Masaustu.cmd** dosyasına çift tıklayın. Uygulama kendi Windows penceresinde açılır. Yerel modellerle çalışır ve bir web sunucusu başlatmaz. Komut satırından açmak için `.venv-demo/Scripts/python.exe scripts/run_desktop.py` komutunu kullanın. Temiz kurulumda aşağıdaki bağımlılık adımlarıyla oluşturulan `.venv` de kabul edilir. Tkinter bulunmuyorsa Windows Python kurulumunda **tcl/tk and IDLE** bileşenini etkinleştirin.
 
-Önce anomali modelini, sonra uygun eğitim çalışmasını seçin. Dosya yüklemek için **Görüntü seç** ile bir veya birkaç PNG/JPEG seçin, ardından **Seçilenleri incele** düğmesine basın. **Sonuç geçmişi** sekmesinde **CSV kaydet** ve **Sütun açıklamaları** bulunur. **İkisi yan yana · VEYA** modunda yerel veri mevcutsa **Kablo hata örneği** iki modelin kararını ve gerçek maskeyi gösterir. Alttaki Streamlit komutları eski arayüzün geliştirme ve regresyon testleri içindir.
+**Görüntü seç** ile 1–12 PNG/JPEG dosyası seçin. **Cihaz** alanında CUDA kullanılabiliyorsa otomatik seçilir. CPU da kullanılabilir. **İncele** düğmesine basın. Sonuç listesinden görüntüler arasında geçiş yapın. Harita üzerinde gezinerek girdiyi yakından inceleyin. Bir tıklama noktayı sabitler. **Girdiyi büyüt** ayrıntılı görünümü açar.
 
-**İkisi yan yana · VEYA** seçeneğinde EfficientAD 70K ve PatchCore aynı görüntüyü inceler. En az biri eşiğini aşarsa VEYA kararı Kusurlu olur. Kararlar ayrışırsa görüntüyü gözden geçirin. CSV'de aynı inceleme kimliğine ait iki satır bir görüntüdür. Ortak haritada **Birleşim** modellerden herhangi birinin, **Kesişim** her ikisinin işaretlediği standart bölgelerdir. **Renkli** görünüm ikisini gösterir. Tekil maske görünümü bu haritayı veya kararı değiştirmez.
+Masaüstü otomatik ResNet18, EfficientAD 70K ve PatchCore full-01 kullanır. İki modelden biri kendi eşiğini aşarsa ortak karar **Kusurlu** olur. Modeller ayrışırsa uyarı görünür. Aydınlatma düzeltmesi kapalıdır. Model, kategori, eşik, çalışma ve maske ayarları arayüzden değiştirilemez.
 
-**İkisi yan yana · VEYA** modunda **Kategoriye özel maske** kutusunu işaretleyip **Sıkı seçim** veya **İlk kategori seçimi** seçin. Ardından **İncele** düğmesine basın. **Ortak harita → Kategori** hesaplanan maskeyi gösterir. ∩ işareti kesişimi, ∪ birleşimi gösterir. Sıkı seçim, iki yapay doğrulama grubunda beş ölçütü koruyan seçenek bulunmazsa EfficientAD odaklı maskeye döner. Gerçek kusurlarda gerileme yaşanabilir. Kutu varsayılan olarak kapalıdır. localize-01 dosyaları, bazı kategorilerde DINOv2-S gerekir. VEYA kararı değişmez.
+**Kusur konumu** için [kategori tablosundaki](configs/category_masks.json) `first_routes` kullanılır. **Katmanlı harita** üzerinde ortak alanlar kırmızı, yalnız tek modelin odaklı alanları turuncu, kalan tek model alanları sarıdır. Renkler olasılık göstermez. Maskeler görüntü kararından ayrı hesaplanır. Aşağıdaki iki model kartı bireysel skorları ve ısı haritalarını gösterir. **Sonuç geçmişi** sekmesinden CSV kaydedilebilir. Aynı görüntünün iki satırı ortak `inspection_id` taşır.
 
-**Ortak harita → Katmanlı** iki modelin standart maskelerinin ortak alanını kırmızı, yalnız bir modelin işaretlediği odaklı alanı turuncu, kalan işaretleri sarı gösterir. Kırmızı örtüşmeye öncelik verilir. Renkler kalibre edilmiş güven düzeyleri değildir. Bu menü görüntünün VEYA kararını değiştirmez. Karar için **VE** yalnız raporda karşılaştırılır. **Kesişim** seçimi yalnız pikselleri etkiler.
-
-**Hızlı otomatik** modunda kategori seçimini **Otomatik** bırakın veya ürünü elle seçin. Her görüntü için yalnız bir anomali modeli çalışır. Model ve önerilen maske [sabit kategori tablosundan](configs/fast_routes.json) gelir. Sonuç kartında model, çalışma ve maske görünür. **Birlikte** görünümü aynı modelin standart ve odaklı alanlarını gösterir. İki farklı modeli karşılaştırmak için **İkisi yan yana · VEYA** seçin. [Ölçüm koşulları ve sınırlar](docs/EVALUATION.md) içinde hız ve hata karşılaştırması bulunur.
-
-**Aydınlatma düzeltmesi** varsayılan olarak **Kapalı** gelir. **Otomatik** seçeneğinde her görüntünün parlaklığı kendi kategorisinin eğitim referansıyla karşılaştırılır. Parlaklık referansın %85’inin altındaysa görüntü en fazla 1,5× aydınlatılır. %115’i aşarsa çarpan en az 2/3 olacak şekilde karartılır. Girdi, referans ve sonuç parlaklıkları 0–255 ölçeğinde gerekçeyle gösterilir. Önceki stres testi yalnızca düşük ışık düzeltmesini değerlendirdi. **Manuel** seçeneğinde 0,50× ile 1,50× arasında belirlediğiniz çarpan seçilen grubun tümüne uygulanır. Ayarı değiştirdikten sonra **İncele** düğmesine basın.
-
-Otomatik kategori tanıma özgün fotoğrafı kullanır. Yan yana karşılaştırmada iki model aynı girdiyi alır. Parlaklık değiştiğinde Girdi kartında özgün fotoğrafın altında modelin gördüğü sürüm yer alır. Mod ve çarpan geçmişe ve CSV’ye kaydedilir. Otomatik düzeltme için eğitim veri ayrımıyla eşleşen kalibrasyon gerekir. Pilot koşusunda yalnızca Kapalı ve Manuel bulunur. Resmî skorları yeniden üretmek için düzeltmeyi kapalı tutun.
-
-**Maske** menüsünde **Birlikte** görünümü EfficientAD 70k ve PatchCore full-01 için odaklı alanı beyaz, standart maskenin geri kalanını gri gösterir. **Standart** ve **Odaklı** seçenekleriyle bu maskeleri ayrı inceleyebilirsiniz. Odaklı görünüm küçük veya ikinci bir kusuru gizleyebilir. Görünüm değişikliği skorları etkilemez.
-
-**İkisi yan yana · VEYA** modunda Girdi kartının altındaki ek harita her zaman iki standart maskeyi karşılaştırır. Beyaz alanı iki model, mavi alanı yalnız EfficientAD, turuncu alanı yalnız PatchCore işaretlemiştir. Renkler gerçek kusur etiketi veya olasılık göstermez. Harita üzerinde gezinerek orijinal fotoğrafta aynı bölgeyi inceleyebilirsiniz.
-
-İnceleme sonucunda girdi fotoğrafına veya **Girdiyi büyüt** düğmesine tıklayın. Fare tekerleğiyle imlecin altındaki bölgeyi büyütün ve görüntüyü sürükleyin. Hazır kablo hata örneğinde **Gerçek kusura git** düğmesi veri setindeki maskeden alınan bölgeyi çerçeveler.
-
-Haritada yalnızca piksel eşiğini aşan bölgeler renklendirilir. Sarıya yaklaştıkça eşik aşımı artar. Görüntü kararı ayrı bir eşik kullanır. Anomali haritası veya eşik maskesi üzerinde fareyi gezdirin. Girdi kartı aynı noktayı varsayılan olarak 2× büyütür. **Yakınlaştırma** menüsünden 1,25× ile 4× arasında seçim yapabilirsiniz. Bu ayar sabitlenmiş noktaya da uygulanır. Turkuaz halka imlecin yerini gösterir. Haritaya veya maskeye tıklayarak yakın planı sabitleyin. **Girdiyi büyüt** ile aynı noktayı büyük pencerede açabilirsiniz. Sabitlemeyi kaldırmak için haritaya veya maskeye tekrar tıklayın.
-
-Deep Learning dersi için geliştirilmekte olan bir görsel kalite kontrol uygulaması. Tek bir görüntü veya bir görüntü grubundan ürün ve doku kategorisini tahmin eder, kategoriye ait anomali modelini çalıştırır ve şüpheli bölgeleri görüntü üzerinde gösterir. Yerel Streamlit arayüzü otomatik ve manuel kategori seçimi, anomali haritası, eşik maskesi ve oturum geçmişinden CSV çıktısı sunar.
-
-**Durum:** MVTec AD'nin 15 kategorisi için eğitim ve resmî test tamamlandı. Yerel arayüz EfficientAD ve PatchCore sonuçlarını otomatik veya manuel kategori seçimiyle gösterir.
+Tam çevrimdışı masaüstü için iki modelin 15 kategorilik yerel ağırlıkları, sınıflandırıcı, doğrulama raporları ve `results/localize-01` referansları gerekir. Yedi kategoride DINOv2-S kullanılır. Bu dosyalar Git ile dağıtılmaz. Eksik maske dosyaları sonuç ekranında belirtilir. Aşağıdaki pilot ve Streamlit komutları araştırma amaçlıdır.
 
 ## Modeller ve değerlendirme
 
@@ -123,7 +105,7 @@ Kapsam dışı deneyde Imagenette2 validation grubunun 400 örneği yakalandı. 
 
 Önceki stres turuna alınmayan 120 normal validation görüntüsünde, eşik ve ağırlıklar sabitken kategoriye göre pozlama düzeltmesi denendi. Yapay olarak karartılmış PatchCore girdilerinde yanlış alarm %21,7'den %6,7'ye indi. Eşleştirilmiş yapay kusur yakalama %79,2'den %78,3'e değişti. Bunlar sentetik stres ölçümleridir.
 
-Deneysel seçeneği yerel demoda açmak için önce yalnız normal TRAIN görüntülerinden kalibrasyon dosyasını oluşturun. PatchCore ve manuel kategori seçildikten sonra seçenek görünür. Varsayılan kapalıdır.
+Araştırma arayüzünde aydınlatma deneyi için kalibrasyon komutları aşağıdadır. Sabit masaüstü özgün görüntüyü kullanır.
 
 ```powershell
 .venv/Scripts/python.exe scripts/measure_lighting_correction.py --run-id full-01 --calibrate-only
@@ -131,9 +113,9 @@ Deneysel seçeneği yerel demoda açmak için önce yalnız normal TRAIN görün
 
 Sentetik stres ölçümünü üretmek için `--calibrate-only` parametresini kaldırın. 70.000 adımlık EfficientAD `reference-budget` profili, yayımdaki adım bütçesiyle ayrı geliştirme koşusu açar. Resmî testte puanlanmış ilk koşu korunur.
 
-Sabit bütçe tekrar ölçümü tamamlandığında arayüz, ilgili EfficientAD koşusunda Otomatik kategoriyi açmak için `full-01` sınıflandırıcısının SHA-256 değerini raporla doğrular. 15 kategori ve doğrulanmış rapor hazır olana kadar bu koşuda modeli hazır kategoriler manuel incelenebilir. CSV her satırda anomali koşusunu, otomatik incelemelerde ayrıca kategori sınıflandırıcısının koşusunu kaydeder.
+Masaüstü `full-01` sınıflandırıcısının SHA-256 değerini doğrular. Tam model seti eksikse inceleme devre dışı kalır.
 
-Doğrulanmış `efficientad-70k-01` koşusu sınıf demosunda varsayılan açılır. Önce **Anomali modeli** menüsünden EfficientAD, PatchCore veya **İkisi yan yana · VEYA** seçilir. **Eğitim çalışması** bölümünde yalnız seçili modele uygun çalışmalar işaretlenebilir. PatchCore'un tam çalışması `full-01` ve yan yana modun etkin çalışması `efficientad-70k-01` olarak gösterilir. Yan yana mod aynı görüntüyü ve kategori tahminini 70.000 adımlık EfficientAD ile `full-01` PatchCore'a verir. Her model kendi görüntü ve piksel eşiğini kullanır. CSV'de aynı görüntünün iki sonuç satırını `inspection_id` ile eşleştirin. Otomatik veya Kablo seçildiğinde yerel MVTec AD dosyası varsa **Kablo hata örneğini incele** düğmesi görünür. Bu etiketli örnek, tamamlanan ölçümden bir hata vakasını gösterir. Sonuç geçmişi Türkçe başlıklar ve sütun açıklamaları gösterir.
+Masaüstünde eşleştirilmiş modeller ve otomatik kategori sabittir. Eğitim ve araştırma deneyleri için yukarıdaki komutları kullanın.
 
 ## Kaynaklar ve dağıtım
 

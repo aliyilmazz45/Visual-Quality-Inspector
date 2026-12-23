@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_desktop import Desktop, LocalModels, ROOT, REFERENCE, BASELINE, tk, torch
+from run_desktop import ResearchDesktop as Desktop, LocalModels, ROOT, REFERENCE, BASELINE, tk, torch
 from lighting import desktop_exposure
 from vqi_runtime import overlay
 from PIL import Image
