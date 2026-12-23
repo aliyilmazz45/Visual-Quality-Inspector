@@ -1,0 +1,25 @@
+{
+  "split": "09cb9e75e2f045895a3cd0bccfa11e09031c12b1a17144bb918063697769798d",
+  "sources": {
+    "policy.json": "c9535c9541bb2568ad877e0f5f78c23983dcdcb4e59c868fa547d0d811fc5730",
+    "pca-policy.json": "68181bc1a2d13ef628f4689367a2263ec9a59d730b318c04d0e3c3ec71365cc3",
+    "manifest.json": "7cfb219ebbe47cbfe4ebc7dd0713f3c7ae325f652c0daa727c8d541d5a916439"
+  },
+  "routes": {
+    "bottle": "focus_e",
+    "cable": "spatial",
+    "capsule": "focus_p",
+    "hazelnut": "trio",
+    "metal_nut": "trio",
+    "pill": "ead",
+    "screw": "trio",
+    "toothbrush": "focus_e",
+    "transistor": "spatial",
+    "zipper": "trio",
+    "carpet": "trio",
+    "grid": "trio",
+    "leather": "ead",
+    "tile": "dino",
+    "wood": "spatial"
+  }
+}

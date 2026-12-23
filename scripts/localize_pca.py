@@ -4,33 +4,15 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import torch
-from torchvision.transforms import ToTensor
 from localize_dino import encoder, OUT, SHA
 from localize_study import measure, limits, cutoff, GRID
-from nine_data import (DEVICE, SPEC, cats, paths, NORMALIZE, open_image, inputs, partition,
+from nine_data import (DEVICE, SPEC, cats, paths, open_image, inputs, partition,
                        write_json, digest, split, ROOT)
 from nine_secondary import decode
 from prepare_splits import test_cases
 
 
-@torch.inference_mode()
-def extract(net,images,pca=None):
-    result=[]
-    for i in range(0,len(images),4):
-        x=torch.stack([ToTensor()(im.resize((336,336),3)) for im in images[i:i+4]])
-        with torch.autocast("cuda",enabled=DEVICE=="cuda"):
-            features=net.get_intermediate_layers(NORMALIZE(x.to(DEVICE)),n=[5,6,7])
-        z=torch.stack(features).float().mean(0).flatten(0,1)
-        if pca is None:
-            result.append(z.cpu())
-        else:
-            center,v=pca
-            z=z-center
-            err=torch.linalg.vector_norm(z-(z@v)@v.T,dim=1)
-            result.append(torch.nn.functional.interpolate(err.reshape(-1,1,24,24),
-                          size=256,mode="bilinear",align_corners=False)[:,0].cpu())
-    return torch.cat(result)
-
+from mask_runtime import extract
 
 def fit(net,meta):
     cfg=dict(pid=os.getpid(),split=SPEC["split"],sha=SHA,variance=.99,layers=[5,6,7],cats={})

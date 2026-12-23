@@ -9,10 +9,10 @@ from scipy.ndimage import gaussian_filter
 from localize_dino import OUT, encoder, retrieve, SHA
 from nine_data import cats, SPEC, CACHE, DEVICE, split, model_for, infer, digest, write_json, ROOT
 from nine_unet import scores
+from mask_runtime import fields, limits, GRID
 
 POLICY=OUT/"policy.json"
 KINDS=("ead","pc","dino","pair","spatial","trio")
-GRID=(0.,.20,.35,.50,.65)
 
 
 def anchors(raw):
@@ -24,29 +24,8 @@ def anchors(raw):
     return np.array([x[0] for x in values]), np.stack([x[1] for x in values]), np.stack([x[2] for x in values])
 
 
-def fields(raw,ref):
-    mid,center,spread=ref
-    base=[]
-    for i,x in enumerate(raw):
-        floor=max(1e-7,float(np.median(spread[i])))
-        base.append(np.maximum(0,(x-mid[i])/floor))
-    e,p,d=base
-    yield "ead",e
-    yield "pc",p
-    yield "dino",d
-    yield "pair",np.sqrt(e*p)
-    z=[np.maximum(0,(raw[i]-center[i])/(spread[i]+np.median(spread[i])+1e-7)) for i in (0,1)]
-    yield "spatial",np.sqrt(z[0]*z[1])
-    yield "trio",np.cbrt(e*p*d)
-
-
 def cutoff(x):
     return float(np.quantile(x[:,::2,::2],.995))
-
-
-def limits(x,q):
-    background=np.median(x[:,::4,::4],axis=(1,2),keepdims=True)
-    return [np.maximum(q,background+f*(x.max((1,2),keepdims=True)-background)) for f in GRID]
 
 
 def measure(pos,neg,truth):

@@ -1,60 +1,12 @@
 """Small frozen DINOv2 patch retrieval baseline. No learned head."""
 import os
-import requests
 import numpy as np
 import torch
-from torch.nn import functional as F
-from torchvision.transforms import ToTensor
 import timm
-from safetensors.torch import load_file
 from nine_data import (ROOT, DEVICE, SPEC, cats, paths, inputs, open_image,
-                       NORMALIZE, digest, write_json, SEED)
+                       digest, write_json, SEED)
 
-OUT = ROOT/"results/localize-01"
-MODEL = "vit_small_patch14_dinov2.lvd142m"
-REV = "4610ca143709d58a633b6397a74412c2c3842454"
-URL = f"https://huggingface.co/timm/{MODEL}/resolve/{REV}/model.safetensors"
-SHA = "04d27f3400d059fc0cfd7d17dd1909a75bf3ea8fb3eeb48b97cb99e57ee20081"
-WEIGHT = ROOT/"models/dino-small-01/model.safetensors"
-
-
-def encoder(download=False):
-    if not WEIGHT.exists() and download:
-        WEIGHT.parent.mkdir(exist_ok=True,parents=True)
-        tmp = WEIGHT.with_suffix(".part")
-        with requests.get(URL,stream=True,timeout=(15,80)) as r:
-            r.raise_for_status()
-            with tmp.open("wb") as f:
-                for chunk in r.iter_content(1024*1024):
-                    f.write(chunk)
-                    if f.tell()>88240510:
-                        raise ValueError("Unexpected size")
-        if digest(tmp)!=SHA:
-            raise ValueError("Checksum mismatch")
-        tmp.replace(WEIGHT)
-    if digest(WEIGHT)!=SHA:
-        raise ValueError(WEIGHT)
-    model=timm.create_model(MODEL,pretrained=False,num_classes=0,dynamic_img_size=True)
-    model.load_state_dict(load_file(str(WEIGHT)))
-    return model.eval().to(DEVICE)
-
-
-@torch.inference_mode()
-def retrieve(net,images,bank=None):
-    chunks=[]
-    for i in range(0,len(images),4):
-        x=torch.stack([ToTensor()(im.resize((336,336),3)) for im in images[i:i+4]])
-        with torch.autocast("cuda",enabled=DEVICE=="cuda"):
-            z=net.forward_features(NORMALIZE(x.to(DEVICE)))[:,net.num_prefix_tokens:]
-        z=F.normalize(z.float(),dim=-1)
-        if bank is None:
-            chunks.append(z.flatten(0,1))
-        else:
-            dist=1-(z.flatten(0,1) @ bank.T).amax(1)
-            maps=F.interpolate(dist.reshape(-1,1,24,24),size=256,mode="bilinear",align_corners=False)
-            chunks.append(maps[:,0].cpu())
-    return torch.cat(chunks)
-
+from mask_runtime import OUT, SHA, URL, WEIGHT, encoder, retrieve
 
 def build():
     if (OUT/"policy.json").exists() or (OUT/"pca-policy.json").exists():

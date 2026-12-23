@@ -23,6 +23,7 @@ from mask_focus import focus_threshold
 from mask_agreement import agreement_image
 from region_layers import layers, PALETTE
 from vote import or_verdict
+from mask_runtime import ROUTE_FILE, NAMES as MASK_NAMES, category_mask
 from input_quality import warnings_for
 from vqi_runtime import NORMALIZE, RESIZE, anomaly, load_checkpoint, open_upload, overlay
 
@@ -43,6 +44,7 @@ DATA = ROOT / "data/raw/mvtec_ad"
 DEMO = DATA / "cable/test/poke_insulation/000.png"
 DEMO_MASK = DATA / "cable/ground_truth/poke_insulation/000_mask.png"
 HISTORY = {
+    "category_mask": ("Kategori maskesi", "VEYA ile isteğe bağlı hesaplanan kategoriye özel maske. Kararı değiştirmez."),
     "scope": ("Kapsam", "Otomatik full-01 sınıflandırıcısında kategori merkezine uzaklık uyarısı."),
     "quality": ("Görüntü uyarısı", "Görüntü kalitesi için deneysel uyarı. Kararı değiştirmez."),
     "filename": ("Görüntü", "Dosya veya örnek adı."),
@@ -74,6 +76,10 @@ def read_json(path):
         return json.loads(path.read_text("utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+class InspectionRows(list):
+    region = None
 
 
 class LocalModels:
@@ -164,7 +170,7 @@ class LocalModels:
             return fraction
         return None
 
-    def inspect(self, path, mode, run, category, device, reference, lighting):
+    def inspect(self, path, mode, run, category, device, reference, lighting, routed=False):
         image = open_upload(path)
         tensor = RESIZE(image)[None].to(device)
         classifier_run = None
@@ -208,7 +214,8 @@ class LocalModels:
         preview = input_image.copy()
         preview.thumbnail((400, 290))
         inspection = uuid4().hex
-        results = []
+        results = InspectionRows()
+        raw, fractions = [], []
         for model_run, kind in routes:
             started = perf_counter()
             model, info = self.load(model_run, f"{kind}-{category}", device)
@@ -223,6 +230,9 @@ class LocalModels:
                           inspection_id=inspection, scope=scope_status, **analysis)
             fraction = self.focus_fraction(model_run, kind, category, info.get("split_sha256"))
             result["mask_policy"] = policy
+            if routed and mode == "compare":
+                raw.append(values / pixel_threshold)
+                fractions.append(fraction)
             if policy and fraction is None:
                 raise ValueError("Hızlı akış için model doğrulanamadı.")
             def render(limit):
@@ -232,10 +242,18 @@ class LocalModels:
             focused = render(focus_threshold(values, pixel_threshold, fraction)) if fraction else None
             results.append((result, *render(pixel_threshold), focused))
         verdict, review = "", ""
+        mask_name = ""
         if mode == "compare":
             verdict, review = or_verdict(*(row["decision"] == "Kusurlu" for row, *_ in results))
+            if routed:
+                try:
+                    key, binary = category_mask(category, raw, fractions, input_image, device, self.focus_config["split"])
+                    results.region = Image.fromarray(binary.astype(np.uint8)*255).resize(preview.size, Image.Resampling.NEAREST)
+                    mask_name = MASK_NAMES[key]
+                except (OSError, KeyError, ValueError, RuntimeError, ImportError):
+                    mask_name = "Maske yüklenemedi · Yerel dosyaları kontrol edin"
         for row, *_ in results:
-            row.update(ensemble_or=verdict, review=review)
+            row.update(ensemble_or=verdict, review=review, category_mask=mask_name)
         truth = None
         if path == DEMO and DEMO_MASK.is_file():
             with Image.open(DEMO_MASK) as mask:
@@ -250,6 +268,7 @@ class Desktop:
         self.window, self.models = window, models
         self.lens_level = tk.StringVar(window, value="2×")
         self.region_view = tk.StringVar(window, value="Renkli")
+        self.route_mask = tk.BooleanVar(window, value=False)
         self.fast_view = tk.StringVar(window)
         self.mask_view = tk.StringVar(window, value="Birlikte")
         self.worker = ThreadPoolExecutor(max_workers=1)
@@ -424,6 +443,13 @@ class Desktop:
         if mode == "fast":
             self.on_run()
             return
+        if mode == "compare":
+            toggle = ttk.Checkbutton(self.runs_panel, variable=self.route_mask, text="Kategoriye özel maske")
+            toggle.pack(anchor="w", pady=3)
+            if not ROUTE_FILE.exists():
+                toggle.state(["disabled"])
+            self.on_run()
+            return
         runs = sorted(set().union(*(set(group) for group in self.models.available.values())), reverse=True)
         for run in runs:
             button = ttk.Radiobutton(self.runs_panel, text=run, value=run, variable=self.run, command=self.on_run)
@@ -504,6 +530,7 @@ class Desktop:
         category = self.category_ids.get(self.category.get())
         lighting = (self.light.get(), GAINS[self.gain.get()])
         device = self.device.get()
+        routed = mode == "compare" and self.route_mask.get()
         self.busy = True
         self.status.configure(text=f"{len(paths)} görüntü işleniyor…")
         self.update_options()
@@ -512,7 +539,7 @@ class Desktop:
             entries, errors = [], []
             for path in paths:
                 try:
-                    entries.append((path, *self.models.inspect(path, mode, run, category, device, reference, lighting)))
+                    entries.append((path, *self.models.inspect(path, mode, run, category, device, reference, lighting, routed)))
                 except (OSError, ValueError, RuntimeError) as exc:
                     errors.append(f"{path.name}: {exc}")
             return entries, errors
@@ -600,10 +627,20 @@ class Desktop:
         if combined is not None:
             region = self.region_view.get()
             options = ("Renkli", "Birleşim", "Kesişim") + (("Katmanlı",) if can_focus else ())
+            if first.get("category_mask"):
+                ttk.Label(analysis, text="Kategori maskesi · " + first["category_mask"],
+                          style="Card.TLabel", wraplength=520).pack(anchor="w")
+            if getattr(results, "region", None) is not None:
+                options += ("Kategori",)
+                if not keep_view:
+                    region = "Kategori"
+                    self.region_view.set(region)
             if region not in options:
                 region = "Renkli"
                 self.region_view.set(region)
-            if region == "Katmanlı":
+            if region == "Kategori":
+                combined = results.region
+            elif region == "Katmanlı":
                 a,b = results
                 combined = Image.fromarray(PALETTE[layers(a[2],b[2],a[3][1],b[3][1])])
             elif region != "Renkli":
@@ -666,7 +703,7 @@ class Desktop:
                 pictures.insert(1, (adjusted, f"Model girdisi · {gain_text}×"))
             if column == 0 and combined is not None:
                 caption = "Katmanlı · Ortak ve odaklı alanlar" if region == "Katmanlı" else f"{region} · Standart maskeler"
-                pictures.insert(1, (combined, caption))
+                pictures.insert(1, (combined, first["category_mask"] if region == "Kategori" else caption))
             for picture, caption in pictures:
                 if picture is None:
                     continue
@@ -698,6 +735,9 @@ class Desktop:
                               style="CardMuted.TLabel", justify="center", wraplength=195).pack(pady=(0, 8))
                 elif picture is combined:
                     lens.attach(display, thumb.size, "İki model")
+                    if region == "Kategori":
+                        ttk.Label(panel, text="Beyaz · Seçilen maske", style="Card.TLabel").pack()
+                        continue
                     if region == "Katmanlı":
                         for color, text in [("#FF5566", "İki modelin ortak alanı"),
                                             ("#FF7E16", "Tek modelin odaklı alanı"),
